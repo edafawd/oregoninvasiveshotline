@@ -289,13 +289,27 @@ SECURE_CSP = {
     "upgrade-insecure-requests": True,
 }
 
+# In a GitHub Codespace the browser reaches the app and Vite through forwarded https
+# addresses (<codespace>-<port>.<domain>), not localhost.
+codespace_name = os.environ.get("CODESPACE_NAME", "")
+codespace_domain = os.environ.get("GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN", "")
+if codespace_name and codespace_domain:
+    vite_dev_protocol = "https"
+    vite_dev_host = f"{codespace_name}-{env('DJANGO_VITE_DEV_SERVER_PORT')}.{codespace_domain}"
+    vite_dev_port = 443
+    app_port = os.environ.get("APP_PORT", "8000")
+    CSRF_TRUSTED_ORIGINS = [f"https://{codespace_name}-{app_port}.{codespace_domain}"]
+else:
+    vite_dev_protocol = "http"
+    vite_dev_host = env("DJANGO_VITE_DEV_SERVER_HOST")
+    vite_dev_port = env("DJANGO_VITE_DEV_SERVER_PORT")
+
 if DEBUG:
     CSRF_COOKIE_SECURE = False
     SESSION_COOKIE_SECURE = False
-    vite_dev_host = env("DJANGO_VITE_DEV_SERVER_HOST")
-    vite_dev_port = env("DJANGO_VITE_DEV_SERVER_PORT")
-    vite_dev_http_origin = f"http://{vite_dev_host}:{vite_dev_port}"
-    vite_dev_ws_origin = f"ws://{vite_dev_host}:{vite_dev_port}"
+    vite_dev_http_origin = f"{vite_dev_protocol}://{vite_dev_host}:{vite_dev_port}"
+    vite_dev_ws_protocol = "wss" if vite_dev_protocol == "https" else "ws"
+    vite_dev_ws_origin = f"{vite_dev_ws_protocol}://{vite_dev_host}:{vite_dev_port}"
     SECURE_CSP["upgrade-insecure-requests"] = False
     SECURE_CSP["script-src"].extend([
         vite_dev_http_origin,
@@ -458,8 +472,9 @@ if sentry_dsn:
 DJANGO_VITE = {
     "default": {
         "dev_mode": DEBUG,
-        "dev_server_host": env("DJANGO_VITE_DEV_SERVER_HOST"),
-        "dev_server_port": env("DJANGO_VITE_DEV_SERVER_PORT"),
+        "dev_server_protocol": vite_dev_protocol,
+        "dev_server_host": vite_dev_host,
+        "dev_server_port": vite_dev_port,
     }
 }
 # Where ViteJS assets are built.
