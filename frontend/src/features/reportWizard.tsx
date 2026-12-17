@@ -1,5 +1,11 @@
 import { useForm } from "@inertiajs/react";
 import { useState } from "react";
+import { toast } from "sonner";
+import { readExifLocation } from "../components/forms/images/exifLocation";
+import { resizeImage } from "../components/forms/images/resizeImage";
+import PyinsectFlow from "../components/pyinsect/pyinsectFlow";
+import { matchSpecies } from "../components/pyinsect/results";
+import type { PyinsectResult } from "../components/pyinsect/types";
 import AnnouncementBanner from "../components/wizard/announcementBanner";
 import ConfirmNoImagesDialog from "../components/wizard/confirmNoImagesDialog";
 import {
@@ -38,6 +44,8 @@ export default function FormWizard(props: FormWizardProps) {
 	const [showNoImagesDialog, setShowNoImagesDialog] = useState(false);
 	const [exifLocation, setExifLocation] = useState<google.maps.LatLngLiteral>();
 	const [isResizingImages, setIsResizingImages] = useState(false);
+	// The Pyinsect Detect steps come first; the normal form steps show after them.
+	const [pyinsectDone, setPyinsectDone] = useState(false);
 
 	const form = useForm<WizardFormData>({
 		...initialWizardData,
@@ -52,6 +60,41 @@ export default function FormWizard(props: FormWizardProps) {
 		.setValidationTimeout(250);
 
 	const currentStep = Steps[step];
+
+	/**
+	 * Puts the Pyinsect photos, their captions and the AI's species into the form, then shows the form.
+	 * @param result - What the Pyinsect steps found.
+	 */
+	const applyPyinsectResult = async (result: PyinsectResult) => {
+		try {
+			const images = await Promise.all(
+				result.photos.map((photo) => resizeImage(photo.file)),
+			);
+			// Resizing strips EXIF data, so the location is read from the original photos.
+			const locations = await Promise.allSettled(
+				result.photos.map((photo) => readExifLocation(photo.file)),
+			);
+			const location = locations
+				.map((l) => (l.status === "fulfilled" ? l.value : undefined))
+				.find((l) => l != null);
+			const match = result.best
+				? matchSpecies(props.categories, result.best)
+				: null;
+			form.setData((prev) => ({
+				...prev,
+				...match,
+				images,
+				image_captions: result.photos.map((photo) => photo.caption),
+			}));
+			setExifLocation(location);
+			setPyinsectDone(true);
+		} catch (error) {
+			toast.error(
+				"Something went wrong while adding your photos. Please try again.",
+			);
+			throw error;
+		}
+	};
 
 	/** Handles the Next button click, prompting if step one has no images. */
 
@@ -70,22 +113,26 @@ export default function FormWizard(props: FormWizardProps) {
 						</AnnouncementBanner>
 						<div className="card rounded-4 shadow-md">
 							<div className="card-body p-3 p-md-4">
-								<div
-									className="progress mb-4"
-									role="progressbar"
-									aria-label="Form progress"
-									aria-valuenow={(step / Steps.length) * 100}
-									aria-valuemin={0}
-									aria-valuemax={100}
-									style={{ height: "0.5rem" }}
-								>
+								{pyinsectDone && (
 									<div
-										className="progress-bar"
-										style={{ width: `${(step / Steps.length) * 100}%` }}
-									/>
-								</div>
+										className="progress mb-4"
+										role="progressbar"
+										aria-label="Form progress"
+										aria-valuenow={(step / Steps.length) * 100}
+										aria-valuemin={0}
+										aria-valuemax={100}
+										style={{ height: "0.5rem" }}
+									>
+										<div
+											className="progress-bar"
+											style={{ width: `${(step / Steps.length) * 100}%` }}
+										/>
+									</div>
+								)}
 
-								{step >= Steps.length ? (
+								{!pyinsectDone ? (
+									<PyinsectFlow onDone={applyPyinsectResult} />
+								) : step >= Steps.length ? (
 									<div>
 										You reached a page that shouldn't be possible.... please
 										refresh.

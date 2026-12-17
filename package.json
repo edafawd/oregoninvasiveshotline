@@ -24,6 +24,7 @@
 		"clsx": "^2.1.1",
 		"exifreader": "^4.40.1",
 		"jotai": "^2.20.3",
+		"onnxruntime-web": "1.22.0",
 		"react": "^19.2.8",
 		"react-dom": "^19.2.8",
 		"sonner": "^2.0.8",

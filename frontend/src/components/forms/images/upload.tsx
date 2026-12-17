@@ -1,7 +1,7 @@
 import clsx from "clsx";
-import ExifReader from "exifreader";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { readExifLocation } from "./exifLocation";
 import ImageThumb from "./imageThumbnail";
 import { resizeImage } from "./resizeImage";
 
@@ -116,17 +116,10 @@ export default function ImageUpload({
 			onChange(newImages, newCaptions);
 			await Promise.allSettled(
 				incoming.map(async (file) => {
-					const tags = await ExifReader.load(file, { expanded: true });
-
-					/**
-					 * Android may redact EXIF location metadata, resulting in NaN values.
-					 * Missing values also become NaN through Number(undefined).
-					 */
-					const lat = Number(tags.gps?.Latitude);
-					const lng = Number(tags.gps?.Longitude);
-					if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+					const location = await readExifLocation(file);
+					if (!location) return;
 					if (operationVersion !== locationVersion.current) return;
-					imageLocations.set(getImageKey(file), { lat, lng });
+					imageLocations.set(getImageKey(file), location);
 				}),
 			);
 
