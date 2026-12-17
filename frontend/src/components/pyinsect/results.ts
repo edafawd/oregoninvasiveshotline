@@ -105,12 +105,22 @@ export function buildResult(
 	return { photos: list, best };
 }
 
+/** The Hotline category used when the AI's insect isn't on the Hotline's species list. */
+const INSECT_CATEGORY_NAME = "insects";
+
 /**
- * Finds the Hotline species that matches the AI's guess, by scientific name.
+ * Fills the report's identification fields from the AI's guess, since the form has no
+ * "Identify the species" step any more. A species on the Hotline's list is picked by scientific
+ * name; any other insect goes in the Insects category, marked "species unknown".
  * @param categories - The Hotline's categories and species.
- * @param guess - The AI's best guess.
+ * @param guess - The AI's best insect guess.
  */
-export function matchSpecies(categories: CategoryWithSpecies[], guess: Guess) {
+export function identificationFields(
+	categories: CategoryWithSpecies[],
+	guess: Guess | null,
+) {
+	if (!guess) return {};
+	const identification_process = `Identified by the Pyinsect AI: ${guess.name} (${guess.scientific}), ${guess.confidence.toFixed(0)}% sure.`;
 	const wanted = guess.scientific.trim().toLowerCase();
 	for (const category of categories) {
 		for (const species of category.species) {
@@ -118,9 +128,19 @@ export function matchSpecies(categories: CategoryWithSpecies[], guess: Guess) {
 				return {
 					category: String(category.category_id),
 					species: String(species.species_id),
+					is_species_unknown: "",
+					identification_process,
 				};
 			}
 		}
 	}
-	return null;
+	const insects = categories.find(
+		(category) => category.name.trim().toLowerCase() === INSECT_CATEGORY_NAME,
+	);
+	return {
+		category: insects ? String(insects.category_id) : "",
+		species: "",
+		is_species_unknown: "true",
+		identification_process,
+	};
 }

@@ -4,12 +4,11 @@ import { toast } from "sonner";
 import { readExifLocation } from "../components/forms/images/exifLocation";
 import { resizeImage } from "../components/forms/images/resizeImage";
 import PyinsectFlow from "../components/pyinsect/pyinsectFlow";
-import { matchSpecies } from "../components/pyinsect/results";
+import { identificationFields } from "../components/pyinsect/results";
 import type { PyinsectResult } from "../components/pyinsect/types";
 import AnnouncementBanner from "../components/wizard/announcementBanner";
 import ConfirmNoImagesDialog from "../components/wizard/confirmNoImagesDialog";
 import {
-	allFields,
 	initialWizardData,
 	Steps,
 	type WizardFormData,
@@ -17,16 +16,17 @@ import {
 import StepFour from "../components/wizard/steps/four";
 import StepOne from "../components/wizard/steps/one";
 import StepThree from "../components/wizard/steps/three";
-import StepTwo from "../components/wizard/steps/two";
 import type {
 	CategoryWithSpecies,
 	ContactInfo,
 } from "../components/wizard/types";
 
-const wizardFieldNames = new Set<string>(allFields);
+// Fields shown on a step. Errors for other fields (like the identification that Pyinsect fills in)
+// show below the form.
+const wizardFieldNames = new Set<string>(Steps.flatMap((s) => s.fields));
 
 interface FormWizardProps {
-	/** Logged-in user's contact info, pre-fills step 4. */
+	/** Logged-in user's contact info, pre-fills the contact step. */
 	user: ContactInfo;
 	/** Category + species tree from the backend. */
 	categories: CategoryWithSpecies[];
@@ -77,12 +77,9 @@ export default function FormWizard(props: FormWizardProps) {
 			const location = locations
 				.map((l) => (l.status === "fulfilled" ? l.value : undefined))
 				.find((l) => l != null);
-			const match = result.best
-				? matchSpecies(props.categories, result.best)
-				: null;
 			form.setData((prev) => ({
 				...prev,
-				...match,
+				...identificationFields(props.categories, result.best),
 				images,
 				image_captions: result.photos.map((photo) => photo.caption),
 			}));
@@ -153,9 +150,6 @@ export default function FormWizard(props: FormWizardProps) {
 											/>
 										)}
 										{step === 1 && (
-											<StepTwo form={form} items={props.categories} />
-										)}
-										{step === 2 && (
 											<StepThree
 												form={form}
 												exifLocation={exifLocation}
@@ -164,7 +158,7 @@ export default function FormWizard(props: FormWizardProps) {
 												googleMapId={props.google_map_id}
 											/>
 										)}
-										{step === 3 && <StepFour form={form} />}
+										{step === 2 && <StepFour form={form} />}
 
 										<div className="d-flex justify-content-end mt-4 gap-2">
 											{step > 0 && (

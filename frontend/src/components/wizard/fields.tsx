@@ -42,11 +42,7 @@ export const Steps: {
 			"Upload clear photos if you have them, then describe what you found.",
 		fields: stepFields.photos,
 	},
-	{
-		title: "Identify the species",
-		description: "Choose the closest category and species, or mark it unknown.",
-		fields: stepFields.identification,
-	},
+	// No "Identify the species" step: the Pyinsect steps fill in the identification fields.
 	{
 		title: "Mark the location",
 		description:
