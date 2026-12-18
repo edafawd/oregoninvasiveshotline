@@ -15,10 +15,6 @@ services:
       # Pasted in the Render dashboard, never saved in this file.
       - key: DATABASE_URL
         sync: false
-      - key: GOOGLE_API_KEY
-        sync: false
-      - key: GOOGLE_MAP_ID
-        sync: false
       - key: SECRET_KEY
         generateValue: true
 

@@ -1,4 +1,5 @@
 import ExifReader from "exifreader";
+import type { LatLngLiteral } from "leaflet";
 
 /**
  * Reads where a photo was taken from its EXIF GPS data, if it has any.
@@ -7,7 +8,7 @@ import ExifReader from "exifreader";
  */
 export async function readExifLocation(
 	file: File,
-): Promise<google.maps.LatLngLiteral | undefined> {
+): Promise<LatLngLiteral | undefined> {
 	const tags = await ExifReader.load(file, { expanded: true });
 
 	/**

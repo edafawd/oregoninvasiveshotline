@@ -92,9 +92,6 @@ Report an Invader
 {% block js %}
     {{ block.super }}
 
-    <script nonce="{{csp_nonce}}" src="https://maps.googleapis.com/maps/api/js?key={{ GOOGLE_API_KEY }}&callback=initMap"
-            async></script>
-
     <script nonce="{{csp_nonce}}" src="{% static 'js/img.js' %}" async></script>
     <script nonce="{{csp_nonce}}">var category_id_to_species_id = {{ category_id_to_species_id|safe }};</script>
     <script nonce="{{csp_nonce}}" src="{% static 'js/species_selector.js' %}" async></script>
@@ -103,7 +100,7 @@ Report an Invader
     <script nonce="{{csp_nonce}}">
         function initMap() {
             var options = getDefaultMapOptions();
-            var map = new google.maps.Map(document.getElementById('map-canvas'), options);
+            var map = createMap(document.getElementById('map-canvas'), options);
 
             // if the point field is filled out, we want to put the pin at that
             // position, otherwise, just drop it in the center of the map
@@ -113,58 +110,47 @@ Report an Invader
             // thanks: http://www.regular-expressions.info/floatingpoint.html
             var parts = point.match(/([-+]?([0-9]*\.[0-9]+|[0-9]+)).+?([-+]?([0-9]*\.[0-9]+|[0-9]+))/)
 
-            // Instead we will place the marker at the users current location
-            // if it is possible. If not place it at the center!
             if (!parts) {
-                var position = {lat: map.getCenter().lat(), lng: map.getCenter().lng()}
+                var position = map.getCenter();
             } else {
                 var position = {lat: parseFloat(parts[3]), lng: parseFloat(parts[1])}
             }
 
             // Place a draggable marker on the map
-            var marker = new google.maps.Marker({
-                position: position,
-                map: map,
+            var marker = L.marker(position, {
                 draggable: true,
                 title: "Drag me!"
-            });
-
-            if (navigator.geolocation) {
-                navigator.geolocation.getCurrentPosition(function (position) {
-                    // console.log({lat: position.coords.latitude, lng: position.coords.longitude})
-                    var latlng = {lat: position.coords.latitude, lng: position.coords.longitude}
-                    marker.setPosition(latlng)
-                    map.setZoom(10);
-                    map.setCenter(latlng)
-                });
-            } else {
-                // We weren't able to get the current position for some reason.
-                // Set the pin to the center of the map in Oregon.
-                return {lat: map.getCenter().lat(), lng: map.getCenter().lng()}
-            }
+            }).addTo(map);
 
             // when the marker is moved, update the point field in the hidden field
             // with the coordinates of the marker
-            google.maps.event.addListener(marker, 'position_changed', function () {
-                $("#id_point").val("POINT(" + this.position.lng() + " " + this.position.lat() + ")")
-            })
+            marker.on('move', function (event) {
+                $("#id_point").val("POINT(" + event.latlng.lng + " " + event.latlng.lat + ")")
+            });
 
+            // Instead we will place the marker at the users current location
+            // if it is possible. If not it stays at the center!
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(function (position) {
+                    var latlng = {lat: position.coords.latitude, lng: position.coords.longitude}
+                    marker.setLatLng(latlng);
+                    map.setView(latlng, 10);
+                });
+            }
 
             // when the map is moved or zoomed, saved those values in cookies, so when
             // the page is reloaded (if the input was invalid) the map is exactly where
             // the user had it before the page reloaded
-            var set_cookies = function () {
-                Cookies.set('center', map.getCenter().toUrlValue(), {path: window.location.pathname})
+            map.on('moveend', function () {
+                var center = map.getCenter();
+                Cookies.set('center', center.lat + ',' + center.lng, {path: window.location.pathname})
                 Cookies.set('zoom', map.getZoom(), {path: window.location.pathname})
-            }
-            google.maps.event.addListener(map, 'zoom_changed', set_cookies);
-            google.maps.event.addListener(map, 'center_changed', set_cookies);
-            google.maps.event.addListener(map, 'click', function (event) {
-                marker.setPosition(event.latLng);
+            });
+            map.on('click', function (event) {
+                marker.setLatLng(event.latlng);
             });
 
-            // ADDRESS GEOCODING/PIN DROP //
-            var OVER_QUERY_LIMIT = false;
+            // ADDRESS SEARCH/PIN DROP (free OpenStreetMap search) //
             var BUSY_GEOCODING = false;
 
             function showNoResults () {
@@ -177,50 +163,41 @@ Report an Invader
                 $('#address').after(no_results);
             }
 
-            function parseGeoResults(results, status) {
-                if (status == 'OK') {
-                    in_oregon = results[0].address_components.map(
-                        function (i) { return i.long_name;
-                    }).indexOf("Oregon");
-                    if (in_oregon > -1) {
-                        // drop pin and zoom in
-                        marker.setPosition(results[0].geometry.location);
-                        map.setCenter(results[0].geometry.location);
-                        map.setZoom(15);
-                        // and set value to the result we found
-                        $('#address').val(results[0].formatted_address);
-                    }
-                    else {
-                        showNoResults();
-                    }
-                }
-                else if (status == "ZERO_RESULTS") {
+            // Only places in Oregon count, like before.
+            function showResult (results) {
+                var place = results[0];
+                if (place && place.address && place.address.state === "Oregon") {
+                    // drop pin and zoom in
+                    var latlng = {lat: parseFloat(place.lat), lng: parseFloat(place.lon)};
+                    marker.setLatLng(latlng);
+                    map.setView(latlng, 15);
+                    // and set value to the result we found
+                    $('#address').val(place.display_name);
+                } else {
                     showNoResults();
                 }
-                else if (status == 'OVER_QUERY_LIMIT') {
-                    OVER_QUERY_LIMIT = true;
-                    console.error(
-                      "You are over your Google Maps geocoding daily limit."
-                    );
-                }
-                else {
-                    console.log("There was an error in your request.");
-                    showNoResults();
-                }
-                $(".loader").hide();
-                BUSY_GEOCODING = false;
             }
 
             var geocodeAddress = function(address) {
                 $(".loader").show();
                 BUSY_GEOCODING = true;
-                var geocoder = new google.maps.Geocoder();
-                geocoder.geocode(
-                    {'address': address},
-                    function (results, status) {
-                        parseGeoResults(results, status)
-                    }
-                );
+                var params = new URLSearchParams({
+                    q: address, format: "jsonv2", addressdetails: "1", limit: "1", countrycodes: "us"
+                });
+                fetch("https://nominatim.openstreetmap.org/search?" + params)
+                    .then(function (response) {
+                        if (!response.ok) throw new Error("Search failed: " + response.status);
+                        return response.json();
+                    })
+                    .then(showResult)
+                    .catch(function (error) {
+                        console.error(error);
+                        showNoResults();
+                    })
+                    .finally(function () {
+                        $(".loader").hide();
+                        BUSY_GEOCODING = false;
+                    });
             };
 
             // Listen to address input
@@ -231,7 +208,7 @@ Report an Invader
                 if (e.key == 'Enter') {
                     e.preventDefault();
                     var address = e.target.value;
-                    if (address.length < 10 || OVER_QUERY_LIMIT) {
+                    if (address.length < 10 || BUSY_GEOCODING) {
                         return;
                     }
                     geocodeAddress(address);
@@ -246,5 +223,6 @@ Report an Invader
               return true;
             });
         }
+        document.addEventListener('DOMContentLoaded', initMap);
     </script>
 {% endblock %}

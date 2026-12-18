@@ -104,15 +104,27 @@ document.addEventListener("change", handleTemplateActionChange);
  * `oregoninvasiveshotline/reports/views.py:icon`
  */
 function generateIcon(url){
-    return {
-        url: url,
-        size: new google.maps.Size(30, 45),
-        origin: new google.maps.Point(0,0),
-        anchor: new google.maps.Point(15,45),
-    }
+    return L.icon({
+        iconUrl: url,
+        iconSize: [30, 45],
+        iconAnchor: [15, 45],
+        popupAnchor: [0, -40],
+    });
 }
 
-/*Just DRY up the Google map option stuff */
+/* Makes a Leaflet map with free OpenStreetMap tiles. Options are Leaflet map
+ * options, such as the center and zoom from getDefaultMapOptions().
+ */
+function createMap(element, options){
+    const map = L.map(element, Object.assign({scrollWheelZoom: false}, options));
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    }).addTo(map);
+    return map;
+}
+
+/*Just DRY up the map option stuff */
 function getDefaultMapOptions(){
     const mapOptions = {
         center: {
@@ -120,7 +132,6 @@ function getDefaultMapOptions(){
             lat: 44, lng: -120.578333
         },
         zoom: 7,
-        streetViewControl: false,
     };
 
     // if the zoom and center have been defined in a cookie, use that for the

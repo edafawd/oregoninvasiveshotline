@@ -43,8 +43,6 @@ env = environ.Env(
     CSRF_COOKIE_SECURE=(bool, True),
     SESSION_COOKIE_SECURE=(bool, True),
     SECURE_PROXY_SSL_HEADER=(str, ''),
-    GOOGLE_API_KEY=(str, ''),
-    GOOGLE_MAP_ID=(str, ''),
     GOOGLE_ANALYTICS_TRACKING_ID=(str, ''),
     SENTRY_DSN=(str, ''),
     SENTRY_ENVIRONMENT=(str, ''),
@@ -278,14 +276,16 @@ SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 # Pyinsect (the insect AI on the report form) downloads its model from the Pyinsect site and runs it
 # with WebAssembly, which needs 'wasm-unsafe-eval'.
 PYINSECT_SITE = "https://wizkidzai.github.io"
+# The maps use free OpenStreetMap tiles (allowed by img-src https:) and its free place search.
+PLACE_SEARCH = "https://nominatim.openstreetmap.org"
 SECURE_CSP = {
     "default-src": [CSP.SELF],
-    "script-src": [CSP.SELF, "https://cdn.jsdelivr.net", "https://maps.googleapis.com", "https://places.googleapis.com", CSP.NONCE, "'wasm-unsafe-eval'"],
+    "script-src": [CSP.SELF, "https://cdn.jsdelivr.net", CSP.NONCE, "'wasm-unsafe-eval'"],
     "worker-src": [CSP.SELF, "blob:"],
     "style-src": [CSP.SELF, "https://cdn.jsdelivr.net", "https://fonts.googleapis.com", CSP.UNSAFE_INLINE],
     "img-src": [CSP.SELF, "blob:", "data:", "https:"],
     "font-src": [CSP.SELF, "https://cdn.jsdelivr.net", "https://fonts.googleapis.com", "https://fonts.gstatic.com"],
-    "connect-src": [CSP.SELF, "https://cdn.jsdelivr.net", "https://maps.googleapis.com", "https://places.googleapis.com", "https://www.gstatic.com", "data:", PYINSECT_SITE],
+    "connect-src": [CSP.SELF, "https://cdn.jsdelivr.net", "https://www.gstatic.com", "data:", PYINSECT_SITE, PLACE_SEARCH],
     "object-src": [CSP.NONE],
     "base-uri": [CSP.SELF],
     "form-action": [CSP.SELF],
@@ -402,8 +402,6 @@ ICON_DIR = "generated_icons"
 ICON_TYPE = "png"
 
 GOOGLE_ANALYTICS_TRACKING_ID = env('GOOGLE_ANALYTICS_TRACKING_ID', default=None)  # pyright: ignore
-GOOGLE_API_KEY = read_secret('GOOGLE_API_KEY', str(env('GOOGLE_API_KEY')))
-GOOGLE_MAP_ID = read_secret('GOOGLE_MAP_ID', str(env('GOOGLE_MAP_ID')))
 
 NOTIFICATIONS = {
     'from_email': env('NOTIFICATIONS_FROM_EMAIL'),

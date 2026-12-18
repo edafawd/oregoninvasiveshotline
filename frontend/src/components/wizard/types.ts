@@ -1,4 +1,5 @@
 import type { InertiaPrecognitiveFormProps } from "@inertiajs/react";
+import type { LatLngLiteral } from "leaflet";
 import type { WizardFormData } from "./fields";
 
 /** A category with its nested species list, as returned by the backend. */
@@ -28,7 +29,7 @@ export interface WizardStepProps {
 	/** The Inertia precognitive form instance. */
 	form: InertiaPrecognitiveFormProps<WizardFormData>;
 	/** Current EXIF-based location, if any. */
-	exifLocation?: google.maps.LatLngLiteral;
+	exifLocation?: LatLngLiteral;
 	/** Whether any images are currently attached. */
 	hasImages?: boolean;
 }

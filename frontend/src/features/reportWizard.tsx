@@ -1,4 +1,5 @@
 import { useForm } from "@inertiajs/react";
+import type { LatLngLiteral } from "leaflet";
 import { useState } from "react";
 import { toast } from "sonner";
 import { readExifLocation } from "../components/forms/images/exifLocation";
@@ -32,17 +33,13 @@ interface FormWizardProps {
 	categories: CategoryWithSpecies[];
 	/** Endpoint for precognition validation and the final submit. */
 	submit_url: string;
-	/** Google Maps API key for location step. */
-	google_api_key?: string;
-	/** Google Map ID for advanced marker support. */
-	google_map_id?: string;
 }
 
 /** Multi-step report form with progress bar and per-step validation. */
 export default function FormWizard(props: FormWizardProps) {
 	const [step, setStep] = useState(0);
 	const [showNoImagesDialog, setShowNoImagesDialog] = useState(false);
-	const [exifLocation, setExifLocation] = useState<google.maps.LatLngLiteral>();
+	const [exifLocation, setExifLocation] = useState<LatLngLiteral>();
 	const [isResizingImages, setIsResizingImages] = useState(false);
 	// The Pyinsect Detect steps come first; the normal form steps show after them.
 	const [pyinsectDone, setPyinsectDone] = useState(false);
@@ -154,8 +151,6 @@ export default function FormWizard(props: FormWizardProps) {
 												form={form}
 												exifLocation={exifLocation}
 												hasImages={form.data.images.length > 0}
-												googleApiKey={props.google_api_key}
-												googleMapId={props.google_map_id}
 											/>
 										)}
 										{step === 2 && <StepFour form={form} />}
