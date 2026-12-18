@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 import os
 import os.path
+import re
 # for whatever reason, pyright isn't picking up the new CSP libraries, likely type stubs haven't been updated yet
 from django.utils.csp import CSP # pyright: ignore[reportMissingImports]
 from pathlib import Path
@@ -131,6 +132,9 @@ STATIC_ROOT = env('STATIC_ROOT', default=os.path.join(FILE_ROOT, 'static'))  # p
 STATIC_URL = '/static/'
 MEDIA_ROOT = env('MEDIA_ROOT', default=os.path.join(FILE_ROOT, 'media'))  # pyright: ignore
 MEDIA_URL = '/media/'
+# Lets Django serve static and media files itself, for single-container hosts (like Render's free
+# plan) that have no nginx in front. Slower than nginx, so leave it off on real servers.
+SERVE_FILES = env.bool('SERVE_FILES', default=False)  # pyright: ignore works at runtime
 # Not read from the environment. Older deploy .env files still set Django's
 # ManifestStaticFilesStorage, which re-hashes Vite chunks and loads React twice.
 STATICFILES_STORAGE = 'oregoninvasiveshotline.utils.storage.ViteManifestStaticFilesStorage'
@@ -337,6 +341,14 @@ DATABASES = {
         'ATOMIC_REQUESTS': True
     }
 }
+
+# Hosts like Render + Neon give one connection link (postgresql://user:pass@host/db?sslmode=require)
+# instead of separate settings. When it is set, it replaces the DB_* settings above.
+DATABASE_URL = str(env('DATABASE_URL', default=''))  # pyright: ignore works at runtime
+if DATABASE_URL:
+    # The "postgis" scheme selects Django's PostGIS backend, which the report maps need.
+    postgis_url = re.sub(r'^postgres(ql)?://', 'postgis://', DATABASE_URL)
+    DATABASES['default'] = {**env.db_url_config(postgis_url), 'ATOMIC_REQUESTS': True}
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
