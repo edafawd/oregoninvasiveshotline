@@ -3,7 +3,7 @@ export type Reporter = "pyinsect" | "official" | "classic";
 
 /** Each reporter's button: its words and its page. */
 const REPORTERS: { key: Reporter; label: string; href: string }[] = [
-	{ key: "pyinsect", label: "Pyinsect (ours)", href: "/reports/create" },
+	{ key: "pyinsect", label: "Pyinsect", href: "/reports/create" },
 	{
 		key: "official",
 		label: "Official Hotline",

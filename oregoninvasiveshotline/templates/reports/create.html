@@ -10,7 +10,7 @@ Report an Invader
 {# Switch between our Pyinsect reporter, the official Hotline reporter, and this very old form. #}
 <nav aria-label="Choose a report form" class="d-flex justify-content-center mb-3" data-testid="reporter-switch">
     <div class="btn-group flex-wrap">
-        <a href="{% url 'reports-create' %}" class="btn btn-outline-primary">Pyinsect (ours)</a>
+        <a href="{% url 'reports-create' %}" class="btn btn-outline-primary">Pyinsect</a>
         <a href="{% url 'reports-create' %}?reporter=official" class="btn btn-outline-primary">Official Hotline</a>
         <a href="{% url 'reports-create-old' %}" class="btn btn-primary" aria-current="page">Classic (very old)</a>
     </div>
