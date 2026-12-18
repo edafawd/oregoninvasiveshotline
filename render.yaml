@@ -1,0 +1,51 @@
+# Free demo hosting on Render (https://render.com), with the database on Neon (https://neon.tech).
+# Render's free plan: the site sleeps after 15 minutes without visitors, uploaded photos are lost
+# on every restart, and there is no Celery worker (tasks run inside the web server, emails only
+# go to the log). Good for showing the site, not for real reports.
+services:
+  - type: web
+    name: pyinsect-hotline
+    runtime: docker
+    plan: free
+    region: oregon
+    branch: edafawd/pyinsect-detect
+    dockerfilePath: ./docker/Dockerfile
+    dockerContext: .
+    envVars:
+      # Pasted in the Render dashboard, never saved in this file.
+      - key: DATABASE_URL
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+
+      - key: APP_SERVICE
+        value: wsgi
+      - key: DJANGO_ENV
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: ALLOWED_HOSTS
+        value: .onrender.com
+      # Render ends https in front of the app and says so in this header.
+      - key: SECURE_PROXY_SSL_HEADER
+        value: HTTP_X_FORWARDED_PROTO,https
+      - key: LOAD_BALANCER_IPS
+        value: "*"
+      - key: SECURE_HSTS_SECONDS
+        value: "3600"
+      # 512 MB of memory fits 2 server processes.
+      - key: GUNICORN_WORKERS
+        value: "2"
+      # Only /tmp is writable for the app user, and the free disk is emptied on restart anyway.
+      - key: STATIC_ROOT
+        value: /tmp/static
+      - key: MEDIA_ROOT
+        value: /tmp/media
+      - key: SERVE_FILES
+        value: "true"
+      - key: LOAD_INITIAL_DATA
+        value: "true"
+      - key: CELERY_TASK_ALWAYS_EAGER
+        value: "true"
+      - key: EMAIL_BACKEND
+        value: django.core.mail.backends.console.EmailBackend

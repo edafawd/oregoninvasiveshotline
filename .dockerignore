@@ -49,7 +49,7 @@ volumes/
 
 # Media (will be mounted as volume)
 media/
-media.template/
+# media.template/ is kept: demo hosts copy its category icons into an empty media folder.
 
 # Test files
 */tests/

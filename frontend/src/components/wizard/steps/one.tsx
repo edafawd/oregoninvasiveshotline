@@ -1,3 +1,4 @@
+import type { LatLngLiteral } from "leaflet";
 import Field from "../../forms/field";
 import ImageUpload from "../../forms/images/upload";
 import { REPORT_LONG_TEXT_MAX_LENGTH } from "../limits";
@@ -5,7 +6,7 @@ import type { WizardStepProps } from "../types";
 
 interface StepOneProps extends WizardStepProps {
 	/** Called when the EXIF-based location changes. */
-	onExifLocationChange: (location?: google.maps.LatLngLiteral) => void;
+	onExifLocationChange: (location?: LatLngLiteral) => void;
 	/** Called when the image uploader starts or finishes resizing. */
 	onResizingChange?: (resizing: boolean) => void;
 }

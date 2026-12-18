@@ -20,6 +20,7 @@ from django.urls import include, path, re_path
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.shortcuts import redirect
+from django.views.static import serve
 
 from .comments import views as comments
 from .notifications import views as notifications
@@ -96,6 +97,12 @@ if settings.DEBUG:  # pragma: no cover
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
     urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
     urlpatterns += static('htmlcov', document_root='htmlcov', show_indexes=True)
+elif settings.SERVE_FILES:  # pragma: no cover
+    # Django's static() helper only works with DEBUG on, so the serve view is added directly.
+    urlpatterns += [
+        re_path(r'^media/(?P<path>.*)$', serve, {'document_root': settings.MEDIA_ROOT}),
+        re_path(r'^static/(?P<path>.*)$', serve, {'document_root': settings.STATIC_ROOT}),
+    ]
 
 
 urlpatterns += [path('', include('django.contrib.flatpages.urls'))]

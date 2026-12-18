@@ -1,35 +1,47 @@
-import type { MapMouseEvent } from "@vis.gl/react-google-maps";
-// Map is a JS keyword, so we have to rename it.
-import {
-	AdvancedMarker,
-	Map as GoogleMap,
-	RenderingType,
-	useMap,
-	useMapsLibrary,
-} from "@vis.gl/react-google-maps";
 import clsx from "clsx";
 import { useAtom } from "jotai";
-import { useEffect, useId, useRef, useState } from "react";
+import L, { type LatLngLiteral, type Map as LeafletMap } from "leaflet";
+import markerIcon from "leaflet/dist/images/marker-icon.png";
+import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
+import markerShadow from "leaflet/dist/images/marker-shadow.png";
+import "leaflet/dist/leaflet.css";
+import { type SyntheticEvent, useEffect, useId, useRef, useState } from "react";
+import { LayersControl, MapContainer, Marker, TileLayer } from "react-leaflet";
 import { toast } from "sonner";
 import { locationPlacementTypeAtom } from "./atoms";
 import LocationErrorDialog from "./locationErrorDialog";
 import { LocationPlacementType } from "./types";
 
-type PlaceSelectEvent = Event & {
-	placePrediction?: google.maps.places.PlacePrediction;
-};
+// Bundlers break Leaflet's built-in marker image paths, so point at the bundled files.
+const pinIcon = L.icon({
+	iconUrl: markerIcon,
+	iconRetinaUrl: markerIcon2x,
+	shadowUrl: markerShadow,
+	iconSize: [25, 41],
+	iconAnchor: [12, 41],
+	shadowSize: [41, 41],
+});
+
+// Free OpenStreetMap place search. Its rules allow searches people start, not search-as-you-type.
+const searchUrl = "https://nominatim.openstreetmap.org/search";
+
+/** One place from the OpenStreetMap search. */
+interface SearchResult {
+	lat: string;
+	lon: string;
+	/** South, north, west, east. */
+	boundingbox?: [string, string, string, string];
+}
 
 export interface LocationMapProps {
 	/** Initial center used when no marker is selected yet. */
-	defaultCenter: google.maps.LatLngLiteral;
+	defaultCenter: LatLngLiteral;
 	/** Current marker position, or null before selection. */
-	marker: google.maps.LatLngLiteral | null;
+	marker: LatLngLiteral | null;
 	/** EXIF-based location from uploaded photos, if any. */
-	exifLocation?: google.maps.LatLngLiteral;
-	/** Optional Google Map style ID. */
-	mapId?: string;
+	exifLocation?: LatLngLiteral;
 	/** Called when the user selects a new map location. */
-	onLocationChange: (next: google.maps.LatLngLiteral) => void;
+	onLocationChange: (next: LatLngLiteral) => void;
 	/** Default zoom level when the map first loads. */
 	defaultZoom?: number;
 }
@@ -39,30 +51,28 @@ export default function LocationMap({
 	defaultCenter,
 	marker,
 	exifLocation,
-	mapId,
 	onLocationChange,
 	defaultZoom = 18,
 }: LocationMapProps) {
-	const map = useMap();
-	const placesLibrary = useMapsLibrary("places");
+	const [map, setMap] = useState<LeafletMap | null>(null);
 	const [locationPlacementType, setLocationPlacementType] = useAtom(
 		locationPlacementTypeAtom,
 	);
 	const locationRanYet = useRef(false);
-	const searchContainerRef = useRef<HTMLDivElement | null>(null);
 	const searchInputId = useId();
+	const [searchText, setSearchText] = useState("");
+	const [searching, setSearching] = useState(false);
 	const [showLocationErrorDialog, setShowLocationErrorDialog] = useState(false);
-	const markerPosition = marker ?? defaultCenter;
 	const locationErrorMessage =
 		"Unable to retrieve your location. Please allow location access and try again.";
 
-	const onLocationChangeEvent = (latLng: google.maps.LatLngLiteral | null) => {
+	const onLocationChangeEvent = (latLng: LatLngLiteral | null) => {
 		if (!latLng) return;
 		onLocationChange(latLng);
 		setLocationPlacementType(LocationPlacementType.OTHER);
 	};
 
-	const changeLocation = (next: google.maps.LatLngLiteral) => {
+	const changeLocation = (next: LatLngLiteral) => {
 		onLocationChangeEvent(next);
 		map?.panTo(next);
 	};
@@ -128,66 +138,67 @@ export default function LocationMap({
 		locationPlacementType,
 	]);
 
+	// Clicking the map moves the pin there.
 	useEffect(() => {
-		const container = searchContainerRef.current;
-		if (!placesLibrary || !container) return;
-
-		const PlaceAutocompleteElement = (
-			placesLibrary as typeof placesLibrary & {
-				PlaceAutocompleteElement: typeof google.maps.places.PlaceAutocompleteElement;
-			}
-		).PlaceAutocompleteElement;
-
-		const autocomplete = new PlaceAutocompleteElement({});
-		autocomplete.setAttribute("included-region-codes", "us");
-
-		autocomplete.id = searchInputId;
-		autocomplete.className = "d-block w-100 border-0 bg-transparent px-3 py-2";
-		autocomplete.placeholder = "Search for a place...";
-		autocomplete.style.colorScheme = "light";
-
-		const handleSelection = async (event: PlaceSelectEvent) => {
-			const place = event.placePrediction?.toPlace();
-
-			await place?.fetchFields({ fields: ["location", "viewport"] });
-			const location = place?.location;
-			if (!location) return;
-
-			const next = { lat: location.lat(), lng: location.lng() };
-			onLocationChangeEvent(next);
-			if (!map) return;
-
-			if (place.viewport) {
-				map.fitBounds(place.viewport);
-				return;
-			}
-
-			changeLocation(next);
-			map.setZoom(Math.max(map.getZoom() ?? defaultZoom, 15));
+		if (!map) return;
+		const handleClick = (event: L.LeafletMouseEvent) => {
+			onLocationChangeEvent({ lat: event.latlng.lat, lng: event.latlng.lng });
 		};
-		const handleKeyDown = (event: Event) => {
-			event.stopPropagation();
-		};
-
-		autocomplete.addEventListener("gmp-select", handleSelection);
-		autocomplete.addEventListener("keydown", handleKeyDown);
-		container.replaceChildren(autocomplete);
-
+		map.on("click", handleClick);
 		return () => {
-			autocomplete.removeEventListener("gmp-select", handleSelection);
-			autocomplete.removeEventListener("keydown", handleKeyDown);
-			autocomplete.remove();
+			map.off("click", handleClick);
 		};
 	}, [
-		defaultZoom,
 		map,
-		placesLibrary,
-		searchInputId,
-		// biome-ignore lint/correctness/useExhaustiveDependencies: It does not run on every re-render like this claims
-		changeLocation,
 		// biome-ignore lint/correctness/useExhaustiveDependencies: It does not run on every re-render like this claims
 		onLocationChangeEvent,
 	]);
+
+	/**
+	 * Looks up the typed place and moves the pin to the best match.
+	 * @param event - The click or Enter key press that started the search.
+	 */
+	const search = async (event: SyntheticEvent) => {
+		event.preventDefault();
+		const query = searchText.trim();
+		if (!query || searching) return;
+
+		setSearching(true);
+		try {
+			const params = new URLSearchParams({
+				q: query,
+				format: "jsonv2",
+				limit: "1",
+				countrycodes: "us",
+			});
+			const response = await fetch(`${searchUrl}?${params}`);
+			if (!response.ok) throw new Error(`Search failed: ${response.status}`);
+			const [place] = (await response.json()) as SearchResult[];
+			if (!place) {
+				toast.error("No place found. Try adding the city or county.");
+				return;
+			}
+
+			const next = { lat: Number(place.lat), lng: Number(place.lon) };
+			onLocationChangeEvent(next);
+			if (!map) return;
+			if (place.boundingbox) {
+				const [south, north, west, east] = place.boundingbox.map(Number);
+				map.fitBounds([
+					[south, west],
+					[north, east],
+				]);
+				return;
+			}
+			map.setView(next, Math.max(map.getZoom(), 15));
+		} catch {
+			toast.error(
+				"The place search isn't working right now. Click the map instead.",
+			);
+		} finally {
+			setSearching(false);
+		}
+	};
 
 	const locationModes = [
 		...(exifLocation
@@ -247,7 +258,7 @@ export default function LocationMap({
 				</div>
 			</div>
 
-			{/* Search input — only shown when Search mode is active */}
+			{/* Search box, shown in Search mode. Not a form: it sits inside the report form. */}
 			<div
 				className={clsx(
 					"d-flex flex-column gap-1 text-body",
@@ -260,8 +271,27 @@ export default function LocationMap({
 				>
 					Search for a place
 				</label>
-				<div className="form-control p-0" data-bs-theme="light">
-					<div ref={searchContainerRef} />
+				<div className="input-group">
+					<input
+						id={searchInputId}
+						type="search"
+						className="form-control"
+						placeholder="Search for a place..."
+						value={searchText}
+						onChange={(event) => setSearchText(event.target.value)}
+						onKeyDown={(event) => {
+							// Enter searches instead of submitting the report form.
+							if (event.key === "Enter") search(event);
+						}}
+					/>
+					<button
+						type="button"
+						className="btn btn-outline-secondary"
+						disabled={searching}
+						onClick={search}
+					>
+						{searching ? "Searching..." : "Search"}
+					</button>
 				</div>
 				<p className="small mb-0 text-muted">
 					Search, click the map, or drag the pin to adjust.
@@ -269,32 +299,43 @@ export default function LocationMap({
 			</div>
 
 			<div style={{ height: "360px" }}>
-				<GoogleMap
-					defaultCenter={defaultCenter}
-					defaultZoom={defaultZoom}
-					mapId={mapId}
-					mapTypeControl
-					onClick={(event: MapMouseEvent) => {
-						onLocationChangeEvent(event.detail.latLng);
-					}}
-					keyboardShortcuts={false}
-					gestureHandling="cooperative"
-					fullscreenControl
-					disableDefaultUI
-					zoomControl
-					renderingType={RenderingType.RASTER}
+				<MapContainer
+					ref={setMap}
+					center={defaultCenter}
+					zoom={defaultZoom}
+					scrollWheelZoom={false}
+					style={{ height: "100%" }}
 				>
+					<LayersControl position="topright">
+						<LayersControl.BaseLayer checked name="Map">
+							<TileLayer
+								attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+								url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+								maxZoom={19}
+							/>
+						</LayersControl.BaseLayer>
+						<LayersControl.BaseLayer name="Satellite">
+							<TileLayer
+								attribution="Tiles &copy; Esri, Maxar, Earthstar Geographics"
+								url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+								maxZoom={19}
+							/>
+						</LayersControl.BaseLayer>
+					</LayersControl>
 					{marker && (
-						<AdvancedMarker
-							position={markerPosition}
-							onDragEnd={(event: google.maps.MapMouseEvent) => {
-								const latLng = event.latLng;
-								if (!latLng) return;
-								onLocationChangeEvent({ lat: latLng.lat(), lng: latLng.lng() });
+						<Marker
+							position={marker}
+							icon={pinIcon}
+							draggable
+							eventHandlers={{
+								dragend: (event) => {
+									const latLng = (event.target as L.Marker).getLatLng();
+									onLocationChangeEvent({ lat: latLng.lat, lng: latLng.lng });
+								},
 							}}
 						/>
 					)}
-				</GoogleMap>
+				</MapContainer>
 			</div>
 
 			<LocationErrorDialog

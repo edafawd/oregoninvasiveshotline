@@ -261,25 +261,18 @@ Report #{{ report.pk }} - {{ report }}
 {% block js %}
     {{ block.super }}
 
-    <script nonce="{{csp_nonce}}" src="https://maps.googleapis.com/maps/api/js?key={{ GOOGLE_API_KEY }}&callback=initMap"
-            async></script>
     <script nonce="{{csp_nonce}}">
         function initMap() {
-            google.maps.event.addDomListener(window, 'load', function(){
-                var options = getDefaultMapOptions();
-                options.center = {lat: {{ report.point.y }}, lng: {{ report.point.x }}}
-                var map = new google.maps.Map(document.getElementById('map-canvas'), options);
+            var options = getDefaultMapOptions();
+            options.center = {lat: {{ report.point.y }}, lng: {{ report.point.x }}}
+            var map = createMap(document.getElementById('map-canvas'), options);
 
-                // draw the marker on the map where the report was located
-                var marker = new google.maps.Marker({
-                    position: {
-                        lat: {{ report.point.y }}, lng: {{ report.point.x }}
-                    },
-                    map: map,
-                    icon: generateIcon('{{ report.icon_url }}')
-                });
-            });
+            // draw the marker on the map where the report was located
+            L.marker(options.center, {
+                icon: generateIcon('{{ report.icon_url }}')
+            }).addTo(map);
         }
+        document.addEventListener('DOMContentLoaded', initMap);
     </script>
 
     <script nonce="{{csp_nonce}}">var category_id_to_species_id = {{ category_id_to_species_id|safe }};</script>

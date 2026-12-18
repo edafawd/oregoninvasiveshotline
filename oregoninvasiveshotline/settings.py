@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 import os
 import os.path
+import re
 # for whatever reason, pyright isn't picking up the new CSP libraries, likely type stubs haven't been updated yet
 from django.utils.csp import CSP # pyright: ignore[reportMissingImports]
 from pathlib import Path
@@ -42,8 +43,6 @@ env = environ.Env(
     CSRF_COOKIE_SECURE=(bool, True),
     SESSION_COOKIE_SECURE=(bool, True),
     SECURE_PROXY_SSL_HEADER=(str, ''),
-    GOOGLE_API_KEY=(str, ''),
-    GOOGLE_MAP_ID=(str, ''),
     GOOGLE_ANALYTICS_TRACKING_ID=(str, ''),
     SENTRY_DSN=(str, ''),
     SENTRY_ENVIRONMENT=(str, ''),
@@ -131,6 +130,9 @@ STATIC_ROOT = env('STATIC_ROOT', default=os.path.join(FILE_ROOT, 'static'))  # p
 STATIC_URL = '/static/'
 MEDIA_ROOT = env('MEDIA_ROOT', default=os.path.join(FILE_ROOT, 'media'))  # pyright: ignore
 MEDIA_URL = '/media/'
+# Lets Django serve static and media files itself, for single-container hosts (like Render's free
+# plan) that have no nginx in front. Slower than nginx, so leave it off on real servers.
+SERVE_FILES = env.bool('SERVE_FILES', default=False)  # pyright: ignore works at runtime
 # Not read from the environment. Older deploy .env files still set Django's
 # ManifestStaticFilesStorage, which re-hashes Vite chunks and loads React twice.
 STATICFILES_STORAGE = 'oregoninvasiveshotline.utils.storage.ViteManifestStaticFilesStorage'
@@ -271,14 +273,19 @@ MIDDLEWARE = [
 ]
 
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+# Pyinsect (the insect AI on the report form) downloads its model from the Pyinsect site and runs it
+# with WebAssembly, which needs 'wasm-unsafe-eval'.
+PYINSECT_SITE = "https://wizkidzai.github.io"
+# The maps use free OpenStreetMap tiles (allowed by img-src https:) and its free place search.
+PLACE_SEARCH = "https://nominatim.openstreetmap.org"
 SECURE_CSP = {
     "default-src": [CSP.SELF],
-    "script-src": [CSP.SELF, "https://cdn.jsdelivr.net", "https://maps.googleapis.com", "https://places.googleapis.com", CSP.NONCE],
+    "script-src": [CSP.SELF, "https://cdn.jsdelivr.net", CSP.NONCE, "'wasm-unsafe-eval'"],
     "worker-src": [CSP.SELF, "blob:"],
     "style-src": [CSP.SELF, "https://cdn.jsdelivr.net", "https://fonts.googleapis.com", CSP.UNSAFE_INLINE],
     "img-src": [CSP.SELF, "blob:", "data:", "https:"],
     "font-src": [CSP.SELF, "https://cdn.jsdelivr.net", "https://fonts.googleapis.com", "https://fonts.gstatic.com"],
-    "connect-src": [CSP.SELF, "https://cdn.jsdelivr.net", "https://maps.googleapis.com", "https://places.googleapis.com", "https://www.gstatic.com", "data:"],
+    "connect-src": [CSP.SELF, "https://cdn.jsdelivr.net", "https://www.gstatic.com", "data:", PYINSECT_SITE, PLACE_SEARCH],
     "object-src": [CSP.NONE],
     "base-uri": [CSP.SELF],
     "form-action": [CSP.SELF],
@@ -286,13 +293,27 @@ SECURE_CSP = {
     "upgrade-insecure-requests": True,
 }
 
+# In a GitHub Codespace the browser reaches the app and Vite through forwarded https
+# addresses (<codespace>-<port>.<domain>), not localhost.
+codespace_name = os.environ.get("CODESPACE_NAME", "")
+codespace_domain = os.environ.get("GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN", "")
+if codespace_name and codespace_domain:
+    vite_dev_protocol = "https"
+    vite_dev_host = f"{codespace_name}-{env('DJANGO_VITE_DEV_SERVER_PORT')}.{codespace_domain}"
+    vite_dev_port = 443
+    app_port = os.environ.get("APP_PORT", "8000")
+    CSRF_TRUSTED_ORIGINS = [f"https://{codespace_name}-{app_port}.{codespace_domain}"]
+else:
+    vite_dev_protocol = "http"
+    vite_dev_host = env("DJANGO_VITE_DEV_SERVER_HOST")
+    vite_dev_port = env("DJANGO_VITE_DEV_SERVER_PORT")
+
 if DEBUG:
     CSRF_COOKIE_SECURE = False
     SESSION_COOKIE_SECURE = False
-    vite_dev_host = env("DJANGO_VITE_DEV_SERVER_HOST")
-    vite_dev_port = env("DJANGO_VITE_DEV_SERVER_PORT")
-    vite_dev_http_origin = f"http://{vite_dev_host}:{vite_dev_port}"
-    vite_dev_ws_origin = f"ws://{vite_dev_host}:{vite_dev_port}"
+    vite_dev_http_origin = f"{vite_dev_protocol}://{vite_dev_host}:{vite_dev_port}"
+    vite_dev_ws_protocol = "wss" if vite_dev_protocol == "https" else "ws"
+    vite_dev_ws_origin = f"{vite_dev_ws_protocol}://{vite_dev_host}:{vite_dev_port}"
     SECURE_CSP["upgrade-insecure-requests"] = False
     SECURE_CSP["script-src"].extend([
         vite_dev_http_origin,
@@ -320,6 +341,14 @@ DATABASES = {
         'ATOMIC_REQUESTS': True
     }
 }
+
+# Hosts like Render + Neon give one connection link (postgresql://user:pass@host/db?sslmode=require)
+# instead of separate settings. When it is set, it replaces the DB_* settings above.
+DATABASE_URL = str(env('DATABASE_URL', default=''))  # pyright: ignore works at runtime
+if DATABASE_URL:
+    # The "postgis" scheme selects Django's PostGIS backend, which the report maps need.
+    postgis_url = re.sub(r'^postgres(ql)?://', 'postgis://', DATABASE_URL)
+    DATABASES['default'] = {**env.db_url_config(postgis_url), 'ATOMIC_REQUESTS': True}
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
@@ -373,8 +402,6 @@ ICON_DIR = "generated_icons"
 ICON_TYPE = "png"
 
 GOOGLE_ANALYTICS_TRACKING_ID = env('GOOGLE_ANALYTICS_TRACKING_ID', default=None)  # pyright: ignore
-GOOGLE_API_KEY = read_secret('GOOGLE_API_KEY', str(env('GOOGLE_API_KEY')))
-GOOGLE_MAP_ID = read_secret('GOOGLE_MAP_ID', str(env('GOOGLE_MAP_ID')))
 
 NOTIFICATIONS = {
     'from_email': env('NOTIFICATIONS_FROM_EMAIL'),
@@ -455,8 +482,9 @@ if sentry_dsn:
 DJANGO_VITE = {
     "default": {
         "dev_mode": DEBUG,
-        "dev_server_host": env("DJANGO_VITE_DEV_SERVER_HOST"),
-        "dev_server_port": env("DJANGO_VITE_DEV_SERVER_PORT"),
+        "dev_server_protocol": vite_dev_protocol,
+        "dev_server_host": vite_dev_host,
+        "dev_server_port": vite_dev_port,
     }
 }
 # Where ViteJS assets are built.
