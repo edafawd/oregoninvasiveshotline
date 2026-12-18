@@ -23,6 +23,8 @@ interface ImageUploadProps {
 	maxFiles?: number;
 	/** Label text above the drop zone. */
 	label?: string;
+	/** Shows the drop zone for adding more photos. Defaults to true. */
+	canAdd?: boolean;
 	/** Shows "(optional)" next to the label. */
 	optional?: boolean;
 }
@@ -48,6 +50,7 @@ export default function ImageUpload({
 	onResizingChange,
 	maxFiles = 10,
 	label = "Images",
+	canAdd = true,
 	optional,
 }: ImageUploadProps) {
 	const [dragging, setDragging] = useState(false);
@@ -142,7 +145,7 @@ export default function ImageUpload({
 			{/* Form label. */}
 			<label
 				className="form-label fw-medium small mb-0"
-				htmlFor="file-drop-input"
+				htmlFor={canAdd ? "file-drop-input" : undefined}
 			>
 				{label}
 				{optional && (
@@ -181,7 +184,7 @@ export default function ImageUpload({
 			)}
 
 			{/* Drop zone and file input. */}
-			{images.length < maxFiles && (
+			{canAdd && images.length < maxFiles && (
 				<label
 					htmlFor="file-drop-input"
 					onDragOver={(e) => {
