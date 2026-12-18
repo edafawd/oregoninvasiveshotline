@@ -7,9 +7,14 @@
 Report an Invader
 {% endblock %}
 {% block content %}
-<div class="alert alert-info mb-3 px-3 py-2">
-    <a href="{% url 'reports-create' %}">Click here to use the new Hotline reporting tool.</a>
-</div>
+{# Switch between our Pyinsect reporter, the official Hotline reporter, and this very old form. #}
+<nav aria-label="Choose a report form" class="d-flex justify-content-center mb-3" data-testid="reporter-switch">
+    <div class="btn-group flex-wrap">
+        <a href="{% url 'reports-create' %}" class="btn btn-outline-primary">Pyinsect (ours)</a>
+        <a href="{% url 'reports-create' %}?reporter=official" class="btn btn-outline-primary">Official Hotline</a>
+        <a href="{% url 'reports-create-old' %}" class="btn btn-primary" aria-current="page">Classic (very old)</a>
+    </div>
+</nav>
 
 <h3>Report an Invader</h3>
 
@@ -72,6 +77,10 @@ Report an Invader
             {% bootstrap_field form.reported_species %}
         </div>
         {% bootstrap_field form.description %}
+        <p id="oregon-ash-note" class="alert alert-info small py-2" role="status" hidden>
+            You mentioned an Oregon ash tree, so we picked <strong>Emerald ash borer</strong>, the invasive
+            beetle that attacks ash trees. You can change it if it's something else.
+        </p>
     </fieldset>
 
     {% include '_images.html' with show_image_alerts=True %}
@@ -96,6 +105,43 @@ Report an Invader
     <script nonce="{{csp_nonce}}">var category_id_to_species_id = {{ category_id_to_species_id|safe }};</script>
     <script nonce="{{csp_nonce}}" src="{% static 'js/species_selector.js' %}" async></script>
     <script nonce="{{csp_nonce}}" src="{% static 'js/char_counter.js' %}" async></script>
+    <script nonce="{{csp_nonce}}">
+        // Oregon ash -> emerald ash borer: when the description first mentions "Oregon ash", the
+        // species is set to Emerald ash borer (the invasive beetle that kills ash trees), with a note.
+        // It only happens when the words first appear, so people can still pick something else.
+        // Runs right away, before species_selector.js trims the species list to one category.
+        (function () {
+            var description = document.getElementById('id_description');
+            var category = document.getElementById('id_reported_category');
+            var species = document.getElementById('id_reported_species');
+            var note = document.getElementById('oregon-ash-note');
+            if (!description || !category || !species || !note) return;
+
+            // Finds Emerald ash borer in the species list by its name ("Ash Borer, emerald").
+            var eab = null;
+            Array.prototype.forEach.call(species.options, function (option) {
+                if (/ash borer, emerald|emerald ash borer/i.test(option.text)) eab = option.value;
+            });
+            if (!eab) return;
+            var eabCategory = null;
+            Object.keys(category_id_to_species_id).forEach(function (id) {
+                if (category_id_to_species_id[id].indexOf(parseInt(eab, 10)) !== -1) eabCategory = id;
+            });
+            if (!eabCategory) return;
+
+            var mentioned = /oregon\s+ash\b/i.test(description.value);
+            description.addEventListener('input', function () {
+                var now = /oregon\s+ash\b/i.test(description.value);
+                if (now && !mentioned) {
+                    // jQuery's change() runs species_selector.js, which fills the species list for the category.
+                    $(category).val(eabCategory).change();
+                    $(species).val(eab).change();
+                    note.hidden = false;
+                }
+                mentioned = now;
+            });
+        })();
+    </script>
 
     <script nonce="{{csp_nonce}}">
         function initMap() {

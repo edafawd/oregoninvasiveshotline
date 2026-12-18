@@ -9,6 +9,8 @@ interface StepOneProps extends WizardStepProps {
 	onExifLocationChange: (location?: LatLngLiteral) => void;
 	/** Called when the image uploader starts or finishes resizing. */
 	onResizingChange?: (resizing: boolean) => void;
+	/** Shows the upload box. Off in our reporter, where the Pyinsect steps add the photos. */
+	canAdd?: boolean;
 }
 
 /** Step 1: Photo upload and description of the find. */
@@ -16,6 +18,7 @@ export default function StepOne({
 	form,
 	onExifLocationChange,
 	onResizingChange,
+	canAdd = false,
 }: StepOneProps) {
 	return (
 		<>
@@ -35,8 +38,7 @@ export default function StepOne({
 						}
 					}}
 					onExifLocationChange={onExifLocationChange}
-					// The Pyinsect steps add the photos, so there is no upload box here.
-					canAdd={false}
+					canAdd={canAdd}
 					optional
 				/>
 				<div className="col-12">

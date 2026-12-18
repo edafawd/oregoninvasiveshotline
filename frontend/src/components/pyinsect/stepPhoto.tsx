@@ -1,5 +1,8 @@
 import clsx from "clsx";
-import NotInsectMessage from "./notInsectMessage";
+import NotInsectMessage, {
+	BadQualityMessage,
+	GoodPhotoMessage,
+} from "./notInsectMessage";
 import {
 	describeResult,
 	isGoodInsectPhoto,
@@ -27,7 +30,7 @@ export default function StepPhoto({
 	onRemove,
 }: StepPhotoProps) {
 	const guess = sureGuess(photo);
-	// On the insect step, a photo the AI read but isn't sure shows an insect gets the "not a great insect photo" message.
+	// On the insect step, a photo the AI read but isn't sure shows an insect gets the "not a good insect photo" message.
 	const notInsect =
 		insectStep && photo.result != null && !isGoodInsectPhoto(photo);
 
@@ -69,9 +72,17 @@ export default function StepPhoto({
 						</span>
 						{guess && isInvasive(guess) && (
 							<span className="d-block text-danger">
-								This is an invasive species. Thank you for reporting it!
+								This is an invasive species.
 							</span>
 						)}
+						{/* On the insect step, a good insect photo gets praise; a blurry or tiny one gets a tip. */}
+						{insectStep &&
+							photo.result != null &&
+							(photo.result.lowQuality ? (
+								<BadQualityMessage />
+							) : (
+								<GoodPhotoMessage />
+							))}
 					</>
 				)}
 			</div>
