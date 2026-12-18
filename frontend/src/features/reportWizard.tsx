@@ -5,7 +5,10 @@ import { toast } from "sonner";
 import { readExifLocation } from "../components/forms/images/exifLocation";
 import { resizeImage } from "../components/forms/images/resizeImage";
 import PyinsectFlow from "../components/pyinsect/pyinsectFlow";
-import { identificationFields } from "../components/pyinsect/results";
+import {
+	identificationFields,
+	insectCategoryId,
+} from "../components/pyinsect/results";
 import type { PyinsectResult } from "../components/pyinsect/types";
 import AnnouncementBanner from "../components/wizard/announcementBanner";
 import ConfirmNoImagesDialog from "../components/wizard/confirmNoImagesDialog";
@@ -51,6 +54,8 @@ export default function FormWizard(props: FormWizardProps) {
 
 	const form = useForm<WizardFormData>({
 		...initialWizardData,
+		// The official reporter starts on the Insects category (it can still be changed).
+		...(official && { category: insectCategoryId(props.categories) }),
 		...(props.user && {
 			first_name: props.user.first_name ?? "",
 			last_name: props.user.last_name ?? "",

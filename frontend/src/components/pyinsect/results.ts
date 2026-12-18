@@ -117,6 +117,17 @@ export function buildResult(
 const INSECT_CATEGORY_NAME = "insects";
 
 /**
+ * The Insects category's id as a form value, or "" when the Hotline has no Insects category.
+ * @param categories - The Hotline's categories and species.
+ */
+export function insectCategoryId(categories: CategoryWithSpecies[]) {
+	const insects = categories.find(
+		(category) => category.name.trim().toLowerCase() === INSECT_CATEGORY_NAME,
+	);
+	return insects ? String(insects.category_id) : "";
+}
+
+/**
  * Fills the report's identification fields from the AI's guess, since the form has no
  * "Identify the species" step any more. A species on the Hotline's list is picked by scientific
  * name; any other insect goes in the Insects category, marked "species unknown".
@@ -142,11 +153,8 @@ export function identificationFields(
 			}
 		}
 	}
-	const insects = categories.find(
-		(category) => category.name.trim().toLowerCase() === INSECT_CATEGORY_NAME,
-	);
 	return {
-		category: insects ? String(insects.category_id) : "",
+		category: insectCategoryId(categories),
 		species: "",
 		is_species_unknown: "true",
 		identification_process,
