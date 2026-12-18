@@ -30,28 +30,45 @@ export const initialWizardData = {
 	image_captions: [] as string[],
 } as WizardFormData;
 
-/** Ordered list of wizard steps with their headings, descriptions, and field keys. */
-export const Steps: {
+/** One wizard step: which part of the form it shows, its heading, description, and field keys. */
+export type WizardStep = {
+	key: keyof typeof stepFields;
 	title: string;
 	description: string;
 	fields: readonly WizardField[];
-}[] = [
+};
+
+/** The official Hotline wizard's steps, in order. */
+export const OfficialSteps: WizardStep[] = [
 	{
+		key: "photos",
 		title: "Add photos and field notes",
 		description:
 			"Upload clear photos if you have them, then describe what you found.",
 		fields: stepFields.photos,
 	},
-	// No "Identify the species" step: the Pyinsect steps fill in the identification fields.
 	{
+		key: "identification",
+		title: "Identify the species",
+		description: "Choose the closest category and species, or mark it unknown.",
+		fields: stepFields.identification,
+	},
+	{
+		key: "location",
 		title: "Mark the location",
 		description:
 			"Pin the find as closely as you can and add helpful access details.",
 		fields: stepFields.location,
 	},
 	{
+		key: "contact",
 		title: "Share your contact info",
 		description: "Tell us how experts can follow up about your report.",
 		fields: stepFields.contact,
 	},
 ];
+
+/** Our wizard's steps: no "Identify the species" step, because the Pyinsect steps fill it in. */
+export const Steps = OfficialSteps.filter(
+	(step) => step.key !== "identification",
+);

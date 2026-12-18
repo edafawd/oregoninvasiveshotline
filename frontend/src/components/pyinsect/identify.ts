@@ -34,8 +34,63 @@ export type Guess = {
  */
 export type Verdict = "ok" | "unable" | "not_listed";
 
-/** The model's answer for one photo. */
-export type Identification = { top3: Guess[]; verdict: Verdict };
+/**
+ * The model's answer for one photo. lowQuality: the photo is blurry or very small, so the answer
+ * may be shakier (it is still used).
+ */
+export type Identification = {
+	top3: Guess[];
+	verdict: Verdict;
+	lowQuality: boolean;
+};
+
+// Below this the photo counts as blurry: the same check and number as the Pyinsect site
+// (sharpness() in wizkidzai/pyinsect assets/app.js, calibrated on 300 photos).
+const BLUR_THRESHOLD = 40;
+
+/**
+ * How sharp a photo is: the strongest edge detail (Laplacian variance) in a 4×4 grid of tiles of a
+ * grey copy at most 512 px long, so a sharp insect on a soft background still counts as sharp.
+ * @param bmp - The photo.
+ */
+function sharpness(bmp: ImageBitmap) {
+	const s = Math.min(1, 512 / Math.max(bmp.width, bmp.height));
+	const w = Math.max(3, Math.round(bmp.width * s));
+	const h = Math.max(3, Math.round(bmp.height * s));
+	const canvas = document.createElement("canvas");
+	canvas.width = w;
+	canvas.height = h;
+	const ctx = canvas.getContext("2d", { willReadFrequently: true });
+	if (!ctx) return Number.POSITIVE_INFINITY;
+	ctx.imageSmoothingQuality = "high";
+	ctx.drawImage(bmp, 0, 0, w, h);
+	const d = ctx.getImageData(0, 0, w, h).data;
+	canvas.width = 0;
+	canvas.height = 0;
+	const g = new Float32Array(w * h);
+	for (let i = 0; i < w * h; i++) {
+		g[i] = d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114;
+	}
+	const sum = new Float64Array(16);
+	const sq = new Float64Array(16);
+	const n = new Float64Array(16);
+	for (let y = 1; y < h - 1; y++) {
+		const ty = Math.min(3, Math.floor(((y - 1) * 4) / (h - 2)));
+		for (let x = 1; x < w - 1; x++) {
+			const i = y * w + x;
+			const v = g[i - 1] + g[i + 1] + g[i - w] + g[i + w] - 4 * g[i];
+			const t = ty * 4 + Math.min(3, Math.floor(((x - 1) * 4) / (w - 2)));
+			sum[t] += v;
+			sq[t] += v * v;
+			n[t]++;
+		}
+	}
+	let best = 0;
+	for (let t = 0; t < 16; t++) {
+		if (n[t]) best = Math.max(best, sq[t] / n[t] - (sum[t] / n[t]) ** 2);
+	}
+	return best;
+}
 
 type Weights = { min: number; w: number[] };
 
@@ -294,7 +349,9 @@ async function identifyNow(file: Blob): Promise<Identification> {
 				];
 				return { species, name, scientific, confidence: probs[i] * 100 };
 			});
-		return { top3, verdict: verdictFor(top3[0], sim, cutoff) };
+		// Small photos (the low-resolution model) and blurry photos are "bad quality".
+		const lowQuality = small || sharpness(raw) < BLUR_THRESHOLD;
+		return { top3, verdict: verdictFor(top3[0], sim, cutoff), lowQuality };
 	} finally {
 		raw.close();
 	}

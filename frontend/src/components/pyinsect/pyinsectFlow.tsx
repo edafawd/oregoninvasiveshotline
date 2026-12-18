@@ -1,10 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import AiFinePrint from "./aiFinePrint";
 import { PYINSECT_STEPS } from "./data";
 import ExampleCarousel from "./exampleCarousel";
 import { identify, loadModel } from "./identify";
+import InvasiveAlarm from "./invasiveAlarm";
 import LoadingScreen from "./loadingScreen";
-import { buildResult, hasUsableInsectPhoto } from "./results";
+import {
+	buildResult,
+	foundInvasiveInsect,
+	hasUsableInsectPhoto,
+} from "./results";
 import StepPhoto from "./stepPhoto";
 import {
 	DETECT_STEPS,
@@ -38,6 +43,9 @@ export default function PyinsectFlow({ onDone }: PyinsectFlowProps) {
 		bug: [],
 	});
 	const [finishing, setFinishing] = useState(false);
+	// The invasive species alarm (red screen + beeping), like the Pyinsect site.
+	const [alarm, setAlarm] = useState(false);
+	const closeAlarm = useCallback(() => setAlarm(false), []);
 	const nextId = useRef(0);
 	const urls = useRef(new Set<string>());
 	const cameraInput = useRef<HTMLInputElement>(null);
@@ -131,9 +139,10 @@ export default function PyinsectFlow({ onDone }: PyinsectFlowProps) {
 		if (key === "tree") return;
 		for (const photo of added) {
 			identify(photo.file)
-				.then((result) =>
-					updatePhoto(key, photo.id, { result, checking: false }),
-				)
+				.then((result) => {
+					updatePhoto(key, photo.id, { result, checking: false });
+					if (foundInvasiveInsect(result)) setAlarm(true);
+				})
 				.catch(() =>
 					updatePhoto(key, photo.id, { failed: true, checking: false }),
 				);
@@ -289,6 +298,7 @@ export default function PyinsectFlow({ onDone }: PyinsectFlowProps) {
 			)}
 
 			<AiFinePrint />
+			{alarm && <InvasiveAlarm onClose={closeAlarm} />}
 		</div>
 	);
 }

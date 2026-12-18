@@ -1,6 +1,6 @@
 import type { CategoryWithSpecies } from "../wizard/types";
 import { PYINSECT_INVASIVE, PYINSECT_MODEL } from "./data";
-import type { Guess } from "./identify";
+import type { Guess, Identification } from "./identify";
 import {
 	DETECT_STEPS,
 	type DetectPhoto,
@@ -33,6 +33,14 @@ export function isInvasive(guess: Guess) {
 	return (
 		INVASIVE.has(guess.species) || guess.species === PYINSECT_MODEL.damageClass
 	);
+}
+
+/**
+ * True if the AI is sure the photo shows an invasive insect (not tree damage). Sets off the alarm.
+ * @param result - What the AI found.
+ */
+export function foundInvasiveInsect(result: Identification) {
+	return result.verdict === "ok" && INVASIVE.has(result.top3[0].species);
 }
 
 /**

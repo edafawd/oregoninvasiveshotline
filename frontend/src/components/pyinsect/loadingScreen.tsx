@@ -71,7 +71,7 @@ export default function LoadingScreen({
 				</>
 			)}
 
-			<AiFinePrint />
+			<AiFinePrint big />
 		</div>
 	);
 }

@@ -11,20 +11,21 @@ import AnnouncementBanner from "../components/wizard/announcementBanner";
 import ConfirmNoImagesDialog from "../components/wizard/confirmNoImagesDialog";
 import {
 	initialWizardData,
+	OfficialSteps,
 	Steps,
 	type WizardFormData,
 } from "../components/wizard/fields";
+import ReporterSwitch, {
+	reporterFromUrl,
+} from "../components/wizard/reporterSwitch";
 import StepFour from "../components/wizard/steps/four";
 import StepOne from "../components/wizard/steps/one";
 import StepThree from "../components/wizard/steps/three";
+import StepTwo from "../components/wizard/steps/two";
 import type {
 	CategoryWithSpecies,
 	ContactInfo,
 } from "../components/wizard/types";
-
-// Fields shown on a step. Errors for other fields (like the identification that Pyinsect fills in)
-// show below the form.
-const wizardFieldNames = new Set<string>(Steps.flatMap((s) => s.fields));
 
 interface FormWizardProps {
 	/** Logged-in user's contact info, pre-fills the contact step. */
@@ -41,8 +42,12 @@ export default function FormWizard(props: FormWizardProps) {
 	const [showNoImagesDialog, setShowNoImagesDialog] = useState(false);
 	const [exifLocation, setExifLocation] = useState<LatLngLiteral>();
 	const [isResizingImages, setIsResizingImages] = useState(false);
+	// Our reporter (Pyinsect steps first) or the official Hotline reporter (?reporter=official).
+	const [reporter] = useState(reporterFromUrl);
+	const official = reporter === "official";
+	const steps = official ? OfficialSteps : Steps;
 	// The Pyinsect Detect steps come first; the normal form steps show after them.
-	const [pyinsectDone, setPyinsectDone] = useState(false);
+	const [pyinsectDone, setPyinsectDone] = useState(official);
 
 	const form = useForm<WizardFormData>({
 		...initialWizardData,
@@ -56,7 +61,10 @@ export default function FormWizard(props: FormWizardProps) {
 		.withPrecognition("post", props.submit_url)
 		.setValidationTimeout(250);
 
-	const currentStep = Steps[step];
+	const currentStep = steps[step];
+	// Fields shown on a step. Errors for other fields (like the identification that Pyinsect fills
+	// in) show below the form.
+	const wizardFieldNames = new Set<string>(steps.flatMap((s) => s.fields));
 
 	/**
 	 * Puts the Pyinsect photos, their captions and the AI's species into the form, then shows the form.
@@ -100,11 +108,14 @@ export default function FormWizard(props: FormWizardProps) {
 						<h1 className="h3 mb-2 text-center text-white">
 							Report an Invader
 						</h1>
-						<AnnouncementBanner>
-							<a href="/reports/create-old">
-								Click here to use the Hotline classic reporting tool.
-							</a>
-						</AnnouncementBanner>
+						<ReporterSwitch current={reporter} />
+						{official && (
+							<AnnouncementBanner>
+								<a href="/reports/create-old">
+									Click here to use the Hotline classic reporting tool.
+								</a>
+							</AnnouncementBanner>
+						)}
 						<div className="card rounded-4 shadow-md">
 							<div className="card-body p-3 p-md-4">
 								{pyinsectDone && (
@@ -112,21 +123,21 @@ export default function FormWizard(props: FormWizardProps) {
 										className="progress mb-4"
 										role="progressbar"
 										aria-label="Form progress"
-										aria-valuenow={(step / Steps.length) * 100}
+										aria-valuenow={(step / steps.length) * 100}
 										aria-valuemin={0}
 										aria-valuemax={100}
 										style={{ height: "0.5rem" }}
 									>
 										<div
 											className="progress-bar"
-											style={{ width: `${(step / Steps.length) * 100}%` }}
+											style={{ width: `${(step / steps.length) * 100}%` }}
 										/>
 									</div>
 								)}
 
 								{!pyinsectDone ? (
 									<PyinsectFlow onDone={applyPyinsectResult} />
-								) : step >= Steps.length ? (
+								) : step >= steps.length ? (
 									<div>
 										You reached a page that shouldn't be possible.... please
 										refresh.
@@ -138,22 +149,26 @@ export default function FormWizard(props: FormWizardProps) {
 											{currentStep.description}
 										</p>
 
-										{step === 0 && (
+										{currentStep.key === "photos" && (
 											<StepOne
 												form={form}
 												hasImages={form.data.images.length > 0}
 												onExifLocationChange={setExifLocation}
 												onResizingChange={setIsResizingImages}
+												canAdd={official}
 											/>
 										)}
-										{step === 1 && (
+										{currentStep.key === "identification" && (
+											<StepTwo form={form} items={props.categories} />
+										)}
+										{currentStep.key === "location" && (
 											<StepThree
 												form={form}
 												exifLocation={exifLocation}
 												hasImages={form.data.images.length > 0}
 											/>
 										)}
-										{step === 2 && <StepFour form={form} />}
+										{currentStep.key === "contact" && <StepFour form={form} />}
 
 										<div className="d-flex justify-content-end mt-4 gap-2">
 											{step > 0 && (
@@ -169,7 +184,7 @@ export default function FormWizard(props: FormWizardProps) {
 												</button>
 											)}
 
-											{step === Steps.length - 1 ? (
+											{step === steps.length - 1 ? (
 												<button
 													type="button"
 													className="btn btn-primary px-4"
