@@ -27,7 +27,7 @@
                 <a class="btn btn-warning" href="{% url 'reports-create' %}">Report Now</a>
                 {% comment %} only show phone on certain screens, since it's kinda ugly {% endcomment %}
                 {% with url_name=request.resolver_match.url_name %}
-                {% if url_name == 'home' or url_name == 'reports-create' or url_name == 'reports-create-new' or url_name == 'reports-create-old' %}
+                {% if url_name == 'home' or url_name == 'reports-create' or url_name == 'reports-create-new' or url_name == 'reports-create-old' or url_name == 'reports-create-pyinsect' %}
                 	<a
                  		href="tel:+18664682337" 
                      	class="d-none d-lg-inline navbar-phone-number text-decoration-none"

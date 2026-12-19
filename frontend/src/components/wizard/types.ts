@@ -15,6 +15,9 @@ export type CategoryWithSpecies = {
 	}[];
 };
 
+/** A map position in decimal degrees. */
+export type LatLng = { lat: number; lng: number };
+
 /** Logged-in user's contact info, or null if anonymous. */
 export type ContactInfo = {
 	email: string;
@@ -28,7 +31,7 @@ export interface WizardStepProps {
 	/** The Inertia precognitive form instance. */
 	form: InertiaPrecognitiveFormProps<WizardFormData>;
 	/** Current EXIF-based location, if any. */
-	exifLocation?: google.maps.LatLngLiteral;
+	exifLocation?: LatLng;
 	/** Whether any images are currently attached. */
 	hasImages?: boolean;
 }

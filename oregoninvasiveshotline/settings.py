@@ -44,6 +44,7 @@ env = environ.Env(
     SECURE_PROXY_SSL_HEADER=(str, ''),
     GOOGLE_API_KEY=(str, ''),
     GOOGLE_MAP_ID=(str, ''),
+    PYINSECT_MODEL_URL=(str, 'https://wizkidzai.github.io/pyinsect/model/'),
     GOOGLE_ANALYTICS_TRACKING_ID=(str, ''),
     SENTRY_DSN=(str, ''),
     SENTRY_ENVIRONMENT=(str, ''),
@@ -278,7 +279,7 @@ SECURE_CSP = {
     "style-src": [CSP.SELF, "https://cdn.jsdelivr.net", "https://fonts.googleapis.com", CSP.UNSAFE_INLINE],
     "img-src": [CSP.SELF, "blob:", "data:", "https:"],
     "font-src": [CSP.SELF, "https://cdn.jsdelivr.net", "https://fonts.googleapis.com", "https://fonts.gstatic.com"],
-    "connect-src": [CSP.SELF, "https://cdn.jsdelivr.net", "https://maps.googleapis.com", "https://places.googleapis.com", "https://www.gstatic.com", "data:"],
+    "connect-src": [CSP.SELF, "https://cdn.jsdelivr.net", "https://maps.googleapis.com", "https://places.googleapis.com", "https://www.gstatic.com", "https://nominatim.openstreetmap.org", "data:"],
     "object-src": [CSP.NONE],
     "base-uri": [CSP.SELF],
     "form-action": [CSP.SELF],
@@ -302,6 +303,15 @@ if DEBUG:
         vite_dev_http_origin,
         vite_dev_ws_origin,  # For HMR websocket.
     ])
+
+# Folder URL the browser downloads the Pyinsect AI models from.
+PYINSECT_MODEL_URL = str(env('PYINSECT_MODEL_URL')).rstrip('/') + '/'
+# Only the Pyinsect page may run WebAssembly and download the AI models.
+PYINSECT_CSP = {
+    **SECURE_CSP,
+    "script-src": [*SECURE_CSP["script-src"], CSP.WASM_UNSAFE_EVAL],
+    "connect-src": [*SECURE_CSP["connect-src"], PYINSECT_MODEL_URL],
+}
 
 if not DEBUG:
     SECURE_SSL_REDIRECT = True

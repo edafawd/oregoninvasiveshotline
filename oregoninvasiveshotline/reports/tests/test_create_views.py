@@ -1,5 +1,6 @@
 import json
 
+from django.conf import settings
 from django.urls import reverse
 from django.test import TestCase
 
@@ -62,3 +63,47 @@ class NewCreateViewRouteTest(TestCase):
                 page = response.json()
                 self.assertEqual(page["component"], "reportWizard")
                 self.assertEqual(page["props"]["submit_url"], reverse("reports-create"))
+                self.assertNotIn("google_api_key", page["props"])
+
+    def test_csp_does_not_allow_webassembly(self):
+        response = self.client.get(reverse("reports-create"))
+        self.assertNotIn("wasm-unsafe-eval", response.headers["Content-Security-Policy"])
+
+
+class PyinsectCreateViewTest(TestCase):
+
+    def test_get(self):
+        category = make(Category, name="Insects")
+        species = make(Species, category=category, scientific_name="Agrilus planipennis")
+        response = self.client.get(reverse("reports-create-pyinsect"), HTTP_X_INERTIA="true")
+        self.assertEqual(response.status_code, 200)
+        page = response.json()
+        self.assertEqual(page["component"], "pyinsectDetect")
+        self.assertEqual(page["props"]["submit_url"], reverse("reports-create-pyinsect"))
+        self.assertEqual(page["props"]["model_url"], settings.PYINSECT_MODEL_URL)
+        self.assertIn(
+            species.pk,
+            [s["species_id"] for c in page["props"]["categories"] for s in c["species"]],
+        )
+
+    def test_csp_allows_the_ai_model(self):
+        response = self.client.get(reverse("reports-create-pyinsect"))
+        policy = response.headers["Content-Security-Policy"]
+        self.assertIn("'wasm-unsafe-eval'", policy)
+        self.assertIn(settings.PYINSECT_MODEL_URL, policy)
+
+    def test_post(self):
+        data = {
+            "find_description": "Photos taken with Pyinsect Detect.",
+            "category": make(Category).pk,
+            "is_species_unknown": "true",
+            "location_description": "By the creek",
+            "latitude": "45.52",
+            "longitude": "-122.67",
+            "first_name": "Ash",
+            "last_name": "Tree",
+            "email": "ash@example.com",
+        }
+        self.client.post(reverse("reports-create-pyinsect"), data)
+        report = Report.objects.get()
+        self.assertIn(report.pk, self.client.session["report_ids"])

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 360" font-family="sans-serif" font-size="19" font-weight="700" text-anchor="middle">
+  <rect width="480" height="360" fill="#eef3e6"/>
+  <defs>
+    <ellipse id="l" rx="19" ry="9" fill="#6a9a52" stroke="#4a6b3a" stroke-width="1.5"/>
+  </defs>
+  <g transform="translate(0 22)">
+  <g stroke="#6b4f36" stroke-width="6" stroke-linecap="round" fill="none">
+    <path d="M120 250 V52 M120 205 L62 165 M120 205 L178 165 M120 130 L70 95 M120 130 L170 95"/>
+    <path d="M360 250 V52 M360 220 L302 180 M360 175 L418 135 M360 130 L310 95 M360 90 L410 58"/>
+  </g>
+  <g>
+    <use href="#l" transform="translate(56 160) rotate(35)"/><use href="#l" transform="translate(184 160) rotate(-35)"/>
+    <use href="#l" transform="translate(64 90) rotate(35)"/><use href="#l" transform="translate(176 90) rotate(-35)"/>
+    <use href="#l" transform="translate(120 48) rotate(90)"/>
+    <use href="#l" transform="translate(296 175) rotate(35)"/><use href="#l" transform="translate(424 130) rotate(-35)"/>
+    <use href="#l" transform="translate(304 90) rotate(35)"/><use href="#l" transform="translate(416 53) rotate(-35)"/>
+    <use href="#l" transform="translate(360 48) rotate(90)"/>
+  </g>
+  </g>
+  <text x="120" y="32" fill="#2f6b1f">✓ Ash: in pairs</text>
+  <text x="360" y="32" fill="#9a3b22">✗ Not ash: zigzag</text>
+</svg>

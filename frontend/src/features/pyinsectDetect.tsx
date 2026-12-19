@@ -1,0 +1,44 @@
+import { useState } from "react";
+import AiWarning from "../components/pyinsect/aiWarning";
+import DetectFlow from "../components/pyinsect/detectFlow";
+import { getWizardData } from "../components/pyinsect/detectResult";
+import DetectSummary from "../components/pyinsect/detectSummary";
+import type { DetectResult } from "../components/pyinsect/types";
+import { Steps } from "../components/wizard/fields";
+import ReportPage from "../components/wizard/reportPage";
+import WizardForm, {
+	type WizardPageProps,
+} from "../components/wizard/wizardForm";
+
+const identificationStep = Steps.findIndex(({ fields }) =>
+	fields.includes("species"),
+);
+
+interface PyinsectDetectProps extends WizardPageProps {
+	/** Folder the AI models are served from. */
+	model_url: string;
+}
+
+/** Checks photos with the Pyinsect AI, then continues in the report wizard. */
+export default function PyinsectDetect({
+	model_url,
+	...wizardProps
+}: PyinsectDetectProps) {
+	const [result, setResult] = useState<DetectResult>();
+
+	return (
+		<ReportPage activeTab="pyinsect">
+			<AiWarning />
+			{result ? (
+				<WizardForm
+					{...wizardProps}
+					initialStep={identificationStep}
+					initialData={getWizardData(result, wizardProps.categories)}
+					identificationNotice={<DetectSummary result={result} />}
+				/>
+			) : (
+				<DetectFlow modelUrl={model_url} onComplete={setResult} />
+			)}
+		</ReportPage>
+	);
+}

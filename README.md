@@ -10,7 +10,9 @@ about the species that was reported.
 - PostGIS 3.5.x
 - Python 3.12
 - Django 5.2 LTS
-- Google Maps
+- Google Maps (home page, report search, and classic reporting tool)
+- Leaflet with OpenStreetMap (report wizard)
+- ONNX Runtime Web (PyInsect Detect)
 - Bootstrap 5
 
 Packages are managed with a jsDelivr script link in `templates/base.html`.
@@ -55,6 +57,16 @@ docker compose up --watch
 ```
 
 View the website at <http://localhost:8000>.
+
+### PyInsect Detect
+
+`/reports/create-pyinsect` checks photos of trees, damage, and insects with the [Pyinsect](https://github.com/wizkidzai/pyinsect) AI, then opens the report wizard with the category and species filled in.
+
+- The AI runs in the visitor's browser. Photos only reach the server when the report is submitted.
+- The browser downloads the models from `PYINSECT_MODEL_URL`, which defaults to Pyinsect's website. To host the models yourself, copy the files named in `frontend/src/components/pyinsect/modelConfig.ts` to a folder and set this environment variable to its URL. If it is on another origin, it must allow cross-origin requests.
+- To change models, update `modelConfig.ts` and `modelClasses.json` together. The classes must be in the model's output order.
+
+The wizard's map uses OpenStreetMap's public tile and [Nominatim](https://operations.osmfoundation.org/policies/nominatim/) search services, which have usage limits.
 
 ### Testing
 

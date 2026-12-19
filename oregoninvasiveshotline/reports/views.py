@@ -16,6 +16,7 @@ from django.db.models import Q
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
+from django.views.decorators.csp import csp_override  # pyright: ignore[reportMissingImports]
 from django.views.decorators.http import require_http_methods
 
 from inertia import render as inertia_render
@@ -365,18 +366,20 @@ def delete(request, report_id):
         "will_be_deleted_with": related_objects,
     })
 
-@require_http_methods(["GET", "POST"])
-def create_new(request: HttpRequest):
+def _report_wizard_response(request: HttpRequest, component: str, route_name: str, **extra_props: Any):
     """
-    Render the new experience for the public form for submitting reports.
+    Render or process a page that submits reports through the wizard form.
 
     Args:
         request: Incoming HTTP request.
+        component: Inertia page component to render.
+        route_name: Route the page validates against and submits to.
+        extra_props: Additional props for the page component.
 
     Returns:
         HttpResponse: Inertia page response, validation response, or redirect response.
     """
-    props: Dict[str, Any] = {}
+    props: Dict[str, Any] = {**extra_props}
 
     if request.method == "POST":
         data = get_post_data(request)
@@ -420,9 +423,7 @@ def create_new(request: HttpRequest):
         for category in categories
     ]
 
-    props["submit_url"] = reverse("reports-create")
-    props["google_api_key"] = settings.GOOGLE_API_KEY
-    props["google_map_id"] = settings.GOOGLE_MAP_ID
+    props["submit_url"] = reverse(route_name)
 
     user = request.user
 
@@ -433,4 +434,22 @@ def create_new(request: HttpRequest):
         "phone": user.phone,
     } if isinstance(user, User) else None
 
-    return inertia_render(request, "reportWizard", props)
+    return inertia_render(request, component, props)
+
+
+@require_http_methods(["GET", "POST"])
+def create_new(request: HttpRequest):
+    """Render the new experience for the public form for submitting reports."""
+    return _report_wizard_response(request, "reportWizard", "reports-create")
+
+
+@require_http_methods(["GET", "POST"])
+@csp_override(settings.PYINSECT_CSP)
+def create_pyinsect(request: HttpRequest):
+    """Render the Pyinsect AI photo check, which continues into the report wizard."""
+    return _report_wizard_response(
+        request,
+        "pyinsectDetect",
+        "reports-create-pyinsect",
+        model_url=settings.PYINSECT_MODEL_URL,
+    )
