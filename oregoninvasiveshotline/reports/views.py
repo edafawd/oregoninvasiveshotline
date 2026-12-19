@@ -184,13 +184,7 @@ def create(request: HttpRequest):
             messages.success(request, "Report submitted successfully")
             request.session.setdefault("report_ids", []).append(report.pk)
             request.session.modified = True
-            response = redirect("reports-detail", report.pk)
-            # the template sets some cookies in JS that we want to clear when
-            # the report is submitted. This means the next time they go to this
-            # page, the map will be initialized with the defaults
-            response.delete_cookie("center", request.get_full_path())
-            response.delete_cookie("zoom", request.get_full_path())
-            return response
+            return redirect("reports-detail", report.pk)
     else:
         # ImageFormSet inherits type incorrectly so we need to cast it to the correct type
         formset: BaseImageFormSet = ImageFormSet(queryset=Image.objects.none())  # pyright: ignore[reportAssignmentType]

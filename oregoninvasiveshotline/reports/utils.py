@@ -28,8 +28,8 @@ def generate_icon(output_path,
     indicate report locations, in report lists for reports that don't
     have any other images associated, and on help pages.
 
-    If the default styles are changed, the ``generateIcon`` function in
-    ``static/js/main.js`` will need to be updated also.
+    If the default styles are changed, ``createReportMarker`` in
+    ``frontend/src/templateMaps/reportMarker.ts`` will need to be updated also.
 
     If an ``inner_icon`` is specified, it will be placed in the center
     of the main icon.

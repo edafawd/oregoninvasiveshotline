@@ -81,11 +81,6 @@ def google_analytics(tracking_id=None, cookie_domain=None, tracker_name=None, fi
 
 
 @register.filter
-def jsonify(obj):
-    return mark_safe(json.dumps(obj))
-
-
-@register.filter
 def markdown(content):
     if _markdown is None:
         raise ImproperlyConfigured(

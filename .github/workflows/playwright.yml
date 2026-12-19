@@ -15,8 +15,6 @@ jobs:
     runs-on: ubuntu-latest
     env:
       CI: true
-      GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
-      GOOGLE_MAP_ID: ${{ secrets.GOOGLE_MAP_ID }}
 
     steps:
       - uses: actions/checkout@v7
@@ -25,18 +23,11 @@ jobs:
         with:
           node-version: lts/*
 
-      - name: Validate Google Maps configuration
-        run: |
-          test -n "$GOOGLE_API_KEY"
-          test -n "$GOOGLE_MAP_ID"
-
       - name: Create Docker secrets directory
         run: |
           mkdir -p docker/secrets
           printf '%s' 'test-secret-key-for-ci' > docker/secrets/secret_key.txt
           printf '%s' 'invasives' > docker/secrets/db_password.txt
-          printf '%s' "$GOOGLE_API_KEY" > docker/secrets/google_api_key.txt
-          printf '%s' "$GOOGLE_MAP_ID" > docker/secrets/google_map_id.txt
           chmod 600 docker/secrets/*.txt 
 
       - name: Set up environment variables
