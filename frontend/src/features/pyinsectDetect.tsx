@@ -4,6 +4,7 @@ import DetectFlow from "../components/pyinsect/detectFlow";
 import { getWizardData } from "../components/pyinsect/detectResult";
 import DetectSummary from "../components/pyinsect/detectSummary";
 import OpenStreetLocationMap from "../components/pyinsect/map/openStreetLocationMap";
+import { getPyinsectTheme } from "../components/pyinsect/pyinsectTheme";
 import type { DetectResult } from "../components/pyinsect/types";
 import { Steps } from "../components/wizard/fields";
 import ReportPage from "../components/wizard/reportPage";
@@ -27,19 +28,17 @@ export default function PyinsectDetect({
 	...wizardProps
 }: PyinsectDetectProps) {
 	const [result, setResult] = useState<DetectResult>();
+	const [theme] = useState(getPyinsectTheme);
 
 	return (
-		<ReportPage
-			activeTab="pyinsect"
-			cardClassName={result ? undefined : "pyinsect"}
-		>
+		<ReportPage activeTab="pyinsect" cardClassName={result ? undefined : theme}>
 			<AiWarning />
 			{result ? (
 				<WizardForm
 					{...wizardProps}
 					initialStep={identificationStep}
 					initialData={getWizardData(result, wizardProps.categories)}
-					identificationNotice={<DetectSummary result={result} />}
+					identificationNotice={<DetectSummary result={result} theme={theme} />}
 					customMap={OpenStreetLocationMap}
 				/>
 			) : (

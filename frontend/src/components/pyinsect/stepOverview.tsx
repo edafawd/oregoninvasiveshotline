@@ -95,7 +95,7 @@ export default function StepOverview({
 					<>
 						<ActionTile icon="camera" label="Camera" onClick={onOpenCamera} />
 						<ActionTile
-							icon="image"
+							icon="card-image"
 							label="Choose photos"
 							onClick={onOpenLibrary}
 						/>

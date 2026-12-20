@@ -30,7 +30,7 @@ export const MAX_STEP_PHOTOS = 3;
 /** Names of the damage signs. */
 export const signLabels: Record<DamageSign, string> = {
 	holes: "D-shaped hole",
-	galleries: "Gallery (wavy tunnel)",
+	galleries: "Gallery",
 };
 
 const IMAGE_PATH = "/static/img/pyinsect";

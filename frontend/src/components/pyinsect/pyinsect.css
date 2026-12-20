@@ -103,6 +103,43 @@
 	}
 }
 
+/* From 8 PM to 6 AM, even when the device is not in dark mode. */
+.pyinsect-night {
+	--ink: #e8efe9;
+	--muted: #b4c2d6;
+	--accent: #86d3a1;
+	--accent-soft: rgba(134, 211, 161, 0.16);
+	--on-accent: #0d1411;
+	--alert: #ff8f80;
+	--warm-soft: rgba(255, 179, 92, 0.14);
+	--glass: rgba(20, 30, 50, 0.5);
+	--glass-strong: rgba(28, 40, 64, 0.66);
+	--glass-edge: rgba(255, 255, 255, 0.14);
+	--glass-shadow: 0 12px 38px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.3);
+	--glass-shine:
+		inset 0 1px 0 rgba(255, 255, 255, 0.16),
+		inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+	--backdrop:
+		radial-gradient(
+			40rem 30rem at 85% 8%,
+			rgba(120, 140, 220, 0.28),
+			transparent 60%
+		),
+		radial-gradient(
+			36rem 30rem at 10% 90%,
+			rgba(40, 110, 80, 0.3),
+			transparent 62%
+		),
+		radial-gradient(1px 1px at 20% 15%, #fff, transparent),
+		radial-gradient(1px 1px at 70% 25%, #fff, transparent),
+		radial-gradient(1.5px 1.5px at 40% 40%, #fff, transparent),
+		radial-gradient(1px 1px at 85% 60%, #fff, transparent),
+		radial-gradient(1px 1px at 10% 55%, #fff, transparent),
+		radial-gradient(1.5px 1.5px at 55% 80%, #fff, transparent),
+		linear-gradient(180deg, #0b1226 0%, #121c33 60%, #14261f 100%);
+	color-scheme: dark;
+}
+
 @keyframes pyinsect-pulse {
 	50% {
 		opacity: 0.25;
@@ -232,6 +269,7 @@
 
 		p {
 			margin: 0;
+			font-size: 15px;
 		}
 	}
 

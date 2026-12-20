@@ -22,7 +22,7 @@ export default function ReportPage({
 			<div className="container flex-grow-1 bg-transparent">
 				<div className="row justify-content-center">
 					<div className="col-12 col-lg-10 col-md-12 col-xxl-7">
-						<h1 className="h3 mb-3 text-center text-white">
+						<h1 className="h3 mb-2 text-center text-white">
 							Report an Invader
 						</h1>
 						<ReporterTabs activeTab={activeTab} />

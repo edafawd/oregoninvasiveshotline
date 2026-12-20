@@ -176,4 +176,19 @@ test.describe("pyinsect detect", () => {
 		await expect(main.getByText("Your photos (1 of 3)")).toBeVisible();
 		await expect(hole).toHaveAttribute("aria-pressed", "true");
 	});
+
+	test("uses the night look only between 8 PM and 6 AM", async ({ page }) => {
+		await blockModels(page);
+		for (const [time, textColor] of [
+			["2026-07-01T12:00:00", "rgb(21, 36, 27)"],
+			["2026-07-01T21:00:00", "rgb(232, 239, 233)"],
+			["2026-07-01T05:00:00", "rgb(232, 239, 233)"],
+		]) {
+			await page.clock.setFixedTime(new Date(time));
+			await page.goto(PYINSECT_URL);
+			await expect(
+				page.getByRole("heading", { name: STEP_TITLES[0] }),
+			).toHaveCSS("color", textColor);
+		}
+	});
 });
