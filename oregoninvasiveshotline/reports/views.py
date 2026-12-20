@@ -440,7 +440,13 @@ def _report_wizard_response(request: HttpRequest, component: str, route_name: st
 @require_http_methods(["GET", "POST"])
 def create_new(request: HttpRequest):
     """Render the new experience for the public form for submitting reports."""
-    return _report_wizard_response(request, "reportWizard", "reports-create")
+    return _report_wizard_response(
+        request,
+        "reportWizard",
+        "reports-create",
+        google_api_key=settings.GOOGLE_API_KEY,
+        google_map_id=settings.GOOGLE_MAP_ID,
+    )
 
 
 @require_http_methods(["GET", "POST"])

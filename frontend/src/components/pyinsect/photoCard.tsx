@@ -22,43 +22,33 @@ export default function PhotoCard({
 	onRemove,
 }: PhotoCardProps) {
 	return (
-		<div className="d-flex gap-3 rounded border p-2 align-items-center">
-			<img
-				src={photo.previewUrl}
-				alt={`${number} of yours`}
-				className="rounded object-fit-cover"
-				style={{ width: "5rem", height: "5rem" }}
-			/>
-			<div className="flex-grow-1">
-				{photo.step === "damage" && (
-					<>
-						<p className="small mb-1">What does it show?</p>
-						<div className="d-flex flex-wrap gap-1">
-							{signs.map(([sign, label]) => (
-								<button
-									key={sign}
-									type="button"
-									aria-pressed={photo.sign === sign}
-									className={`btn btn-sm ${photo.sign === sign ? "btn-secondary" : "btn-outline-secondary"}`}
-									onClick={() =>
-										onSignChange(photo.sign === sign ? undefined : sign)
-									}
-								>
-									{label}
-								</button>
-							))}
-						</div>
-					</>
-				)}
-			</div>
+		<div className="thumb">
+			<img src={photo.previewUrl} alt={`${number} of yours`} />
 			<button
 				type="button"
-				className="btn btn-outline-danger btn-sm"
+				className="thumb-remove"
 				aria-label={`Remove photo ${number}`}
 				onClick={onRemove}
 			>
-				<i className="bi bi-trash" />
+				<i className="bi bi-x-lg" aria-hidden="true" />
 			</button>
+			{photo.step === "damage" && (
+				<div className="sign-choices">
+					<span>What is it?</span>
+					{signs.map(([sign, label]) => (
+						<button
+							key={sign}
+							type="button"
+							aria-pressed={photo.sign === sign}
+							onClick={() =>
+								onSignChange(photo.sign === sign ? undefined : sign)
+							}
+						>
+							{label}
+						</button>
+					))}
+				</div>
+			)}
 		</div>
 	);
 }

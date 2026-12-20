@@ -1,15 +1,23 @@
+import { APIProvider } from "@vis.gl/react-google-maps";
+import type { ComponentType } from "react";
 import Field from "../../forms/field";
 import { REPORT_LONG_TEXT_MAX_LENGTH } from "../limits";
-import LocationMap from "../locationMap";
-import type { LatLng, WizardStepProps } from "../types";
+import LocationMap, { type LocationMapProps } from "../locationMap";
+import type { WizardStepProps } from "../types";
 
 const defaultCenter = { lat: 44, lng: -120.578333 };
 
 interface StepThreeProps extends WizardStepProps {
 	/** EXIF-based location from uploaded photos, if any. */
-	exifLocation?: LatLng;
+	exifLocation?: google.maps.LatLngLiteral;
 	/** Whether any images are currently attached. */
 	hasImages?: boolean;
+	/** Google Maps API key for the map. */
+	googleApiKey?: string;
+	/** Google Map ID for advanced marker support. */
+	googleMapId?: string;
+	/** Map to show instead of Google Maps. */
+	customMap?: ComponentType<LocationMapProps>;
 }
 
 /** Step 3: Location details and map pin. */
@@ -17,6 +25,9 @@ export default function StepThree({
 	form,
 	exifLocation,
 	hasImages,
+	googleApiKey,
+	googleMapId,
+	customMap: CustomMap,
 }: StepThreeProps) {
 	const locationError = form.invalid("latitude")
 		? form.errors.latitude
@@ -24,22 +35,35 @@ export default function StepThree({
 
 	const lat = Number.parseFloat(form.data.latitude);
 	const lng = Number.parseFloat(form.data.longitude);
-	const marker: LatLng | null =
+	const marker: google.maps.LatLngLiteral | null =
 		Number.isNaN(lat) || Number.isNaN(lng) ? null : { lat, lng };
+
+	const mapProps: LocationMapProps = {
+		defaultCenter,
+		exifLocation: hasImages ? exifLocation : undefined,
+		mapId: googleMapId,
+		marker,
+		onLocationChange: (next) => {
+			form.setData("latitude", String(next.lat));
+			form.setData("longitude", String(next.lng));
+			form.clearErrors("latitude", "longitude");
+		},
+	};
 
 	return (
 		<div className="row g-3">
 			<div className="col-12">
-				<LocationMap
-					defaultCenter={defaultCenter}
-					exifLocation={hasImages ? exifLocation : undefined}
-					marker={marker}
-					onLocationChange={(next) => {
-						form.setData("latitude", String(next.lat));
-						form.setData("longitude", String(next.lng));
-						form.clearErrors("latitude", "longitude");
-					}}
-				/>
+				{CustomMap ? (
+					<CustomMap {...mapProps} />
+				) : googleApiKey ? (
+					<APIProvider apiKey={googleApiKey} libraries={["places"]}>
+						<LocationMap {...mapProps} />
+					</APIProvider>
+				) : (
+					<div className="alert alert-warning mb-0">
+						Google Maps API key missing. Add GOOGLE_API_KEY to enable the map.
+					</div>
+				)}
 				{locationError && (
 					<div className="invalid-feedback d-block">{locationError}</div>
 				)}

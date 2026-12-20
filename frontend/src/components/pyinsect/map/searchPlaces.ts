@@ -1,4 +1,4 @@
-import type { LatLng } from "../wizard/types";
+import type { LatLng } from "./types";
 
 const SEARCH_URL = "https://nominatim.openstreetmap.org/search";
 /** West, north, east, and south edges of Oregon, used to rank nearby places first. */

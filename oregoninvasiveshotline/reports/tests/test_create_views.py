@@ -63,11 +63,16 @@ class NewCreateViewRouteTest(TestCase):
                 page = response.json()
                 self.assertEqual(page["component"], "reportWizard")
                 self.assertEqual(page["props"]["submit_url"], reverse("reports-create"))
-                self.assertNotIn("google_api_key", page["props"])
+                self.assertEqual(page["props"]["google_api_key"], settings.GOOGLE_API_KEY)
+                self.assertEqual(page["props"]["google_map_id"], settings.GOOGLE_MAP_ID)
 
-    def test_csp_does_not_allow_webassembly(self):
-        response = self.client.get(reverse("reports-create"))
-        self.assertNotIn("wasm-unsafe-eval", response.headers["Content-Security-Policy"])
+    def test_csp_does_not_allow_pyinsect_sources(self):
+        for route_name in ("home", "reports-create", "reports-create-old"):
+            with self.subTest(route_name=route_name):
+                policy = self.client.get(reverse(route_name)).headers["Content-Security-Policy"]
+                self.assertNotIn("wasm-unsafe-eval", policy)
+                self.assertNotIn("openstreetmap.org", policy)
+                self.assertIn("https://maps.googleapis.com", policy)
 
 
 class PyinsectCreateViewTest(TestCase):
@@ -81,16 +86,18 @@ class PyinsectCreateViewTest(TestCase):
         self.assertEqual(page["component"], "pyinsectDetect")
         self.assertEqual(page["props"]["submit_url"], reverse("reports-create-pyinsect"))
         self.assertEqual(page["props"]["model_url"], settings.PYINSECT_MODEL_URL)
+        self.assertNotIn("google_api_key", page["props"])
         self.assertIn(
             species.pk,
             [s["species_id"] for c in page["props"]["categories"] for s in c["species"]],
         )
 
-    def test_csp_allows_the_ai_model(self):
+    def test_csp_allows_the_ai_model_and_place_search(self):
         response = self.client.get(reverse("reports-create-pyinsect"))
         policy = response.headers["Content-Security-Policy"]
         self.assertIn("'wasm-unsafe-eval'", policy)
         self.assertIn(settings.PYINSECT_MODEL_URL, policy)
+        self.assertIn("https://nominatim.openstreetmap.org", policy)
 
     def test_post(self):
         data = {

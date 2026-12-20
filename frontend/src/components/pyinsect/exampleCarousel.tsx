@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import type { ExamplePhoto } from "./detectSteps";
 
 interface ExampleCarouselProps {
@@ -9,67 +9,71 @@ interface ExampleCarouselProps {
 /** Example photos the user can swipe through. */
 export default function ExampleCarousel({ examples }: ExampleCarouselProps) {
 	const trackRef = useRef<HTMLUListElement>(null);
+	const [current, setCurrent] = useState(0);
 
-	/** Scrolls by one photo, forward (1) or back (-1). */
-	const scroll = (direction: 1 | -1) => {
+	/** Scrolls to a photo by its index. */
+	const goTo = (index: number) => {
 		const track = trackRef.current;
-		track?.scrollBy({
-			left: direction * track.clientWidth,
-			behavior: "smooth",
-		});
+		track?.scrollTo({ left: index * track.clientWidth, behavior: "smooth" });
 	};
 
 	return (
-		<div className="position-relative mb-3">
-			<ul
-				ref={trackRef}
-				className="example-track d-flex mb-0 list-unstyled rounded border"
-				aria-label="Example photos"
-			>
+		<div>
+			<div className="carousel-frame">
+				<ul
+					ref={trackRef}
+					className="carousel-track"
+					aria-label="Example photos"
+					onScroll={({ currentTarget: track }) =>
+						setCurrent(Math.round(track.scrollLeft / track.clientWidth))
+					}
+				>
+					{examples.map((example, index) => (
+						<li key={example.src} className="slide">
+							<img
+								src={example.src}
+								alt={example.alt}
+								loading={index === 0 ? "eager" : "lazy"}
+							/>
+							<div className="slide-caption">
+								<strong>{example.label}</strong>
+								{example.credit && (
+									<a href={example.creditUrl} target="_blank" rel="noopener">
+										Photo: {example.credit}
+									</a>
+								)}
+							</div>
+						</li>
+					))}
+				</ul>
+				<button
+					type="button"
+					className="carousel-arrow carousel-arrow-previous"
+					aria-label="Previous example"
+					onClick={() => goTo(current - 1)}
+				>
+					<i className="bi bi-chevron-left" aria-hidden="true" />
+				</button>
+				<button
+					type="button"
+					className="carousel-arrow carousel-arrow-next"
+					aria-label="Next example"
+					onClick={() => goTo(current + 1)}
+				>
+					<i className="bi bi-chevron-right" aria-hidden="true" />
+				</button>
+			</div>
+			<div className="carousel-dots">
 				{examples.map((example, index) => (
-					<li key={example.src} className="w-100 flex-shrink-0">
-						<img
-							src={example.src}
-							alt={example.alt}
-							loading={index === 0 ? "eager" : "lazy"}
-							className="d-block w-100 bg-light object-fit-contain"
-							style={{ height: "240px" }}
-						/>
-						<div className="small px-3 py-2 text-center">
-							<strong>{example.label}</strong> ({index + 1} of {examples.length}
-							)
-							{example.credit && (
-								<a
-									href={example.creditUrl}
-									target="_blank"
-									rel="noopener"
-									className="d-block text-muted"
-								>
-									Photo: {example.credit}
-								</a>
-							)}
-						</div>
-					</li>
+					<button
+						key={example.src}
+						type="button"
+						aria-label={`Example ${index + 1}: ${example.label}`}
+						aria-current={index === current}
+						onClick={() => goTo(index)}
+					/>
 				))}
-			</ul>
-			<button
-				type="button"
-				className="btn btn-light position-absolute start-0 ms-2 border"
-				style={{ top: "100px" }}
-				aria-label="Previous example"
-				onClick={() => scroll(-1)}
-			>
-				<i className="bi bi-chevron-left" />
-			</button>
-			<button
-				type="button"
-				className="btn btn-light position-absolute end-0 me-2 border"
-				style={{ top: "100px" }}
-				aria-label="Next example"
-				onClick={() => scroll(1)}
-			>
-				<i className="bi bi-chevron-right" />
-			</button>
+			</div>
 		</div>
 	);
 }

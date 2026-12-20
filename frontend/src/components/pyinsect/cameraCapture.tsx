@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { canvasToFile } from "./cropBox";
+import { useArrival } from "./useArrival";
 
 interface CameraCaptureProps {
 	/** Called with the photo that was taken. */
@@ -13,6 +14,7 @@ export default function CameraCapture({
 	onCapture,
 	onCancel,
 }: CameraCaptureProps) {
+	const titleRef = useArrival<HTMLHeadingElement>();
 	const videoRef = useRef<HTMLVideoElement>(null);
 	const [status, setStatus] = useState<"starting" | "ready" | "failed">(
 		"starting",
@@ -60,35 +62,38 @@ export default function CameraCapture({
 	};
 
 	return (
-		<div>
-			<h2 className="h5">Take a photo</h2>
-			{status === "failed" ? (
-				<div className="alert alert-danger">
-					The camera couldn't open. Allow camera access, or go back and choose a
-					photo.
+		<div className="detect-step">
+			<h2 ref={titleRef} className="screen-title" tabIndex={-1}>
+				Take a photo
+			</h2>
+			<div className="glass-panel">
+				<div className="viewfinder">
+					<video
+						ref={videoRef}
+						autoPlay
+						playsInline
+						muted
+						onLoadedData={() => setStatus("ready")}
+					/>
+					{status === "failed" && (
+						<p className="camera-message" role="alert">
+							The camera couldn't open. Allow camera access, or close this and
+							choose a photo.
+						</p>
+					)}
 				</div>
-			) : (
-				<video
-					ref={videoRef}
-					className="w-100 rounded bg-dark"
-					autoPlay
-					playsInline
-					muted
-					onLoadedData={() => setStatus("ready")}
-				/>
-			)}
-			<div className="d-flex justify-content-end mt-3 gap-2">
-				<button type="button" className="btn btn-secondary" onClick={onCancel}>
-					Cancel
-				</button>
-				<button
-					type="button"
-					className="btn btn-primary"
-					onClick={takePhoto}
-					disabled={status !== "ready"}
-				>
-					Take photo
-				</button>
+				<div className="camera-bar">
+					<button type="button" className="glass-button" onClick={onCancel}>
+						Close
+					</button>
+					<button
+						type="button"
+						className="shutter"
+						aria-label="Take photo"
+						onClick={takePhoto}
+						disabled={status !== "ready"}
+					/>
+				</div>
 			</div>
 		</div>
 	);

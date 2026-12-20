@@ -23,10 +23,10 @@ export default function DetectSummary({ result }: DetectSummaryProps) {
 
 	return (
 		<section
-			className={`mb-3 rounded border p-3 ${finding?.invasive ? "border-danger" : ""}`}
+			className="pyinsect pyinsect-summary mb-3"
 			data-testid="pyinsect-summary"
 		>
-			<h3 className={`h6 mb-1 ${finding?.invasive ? "text-danger" : ""}`}>
+			<h3 className={`h5 mb-1 ${finding?.invasive ? "invasive-heading" : ""}`}>
 				{heading}
 			</h3>
 			<p className="small mb-0">

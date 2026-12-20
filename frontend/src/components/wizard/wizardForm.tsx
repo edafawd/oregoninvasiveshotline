@@ -1,5 +1,5 @@
 import { useForm } from "@inertiajs/react";
-import { type ReactNode, useState } from "react";
+import { type ComponentType, type ReactNode, useState } from "react";
 import ConfirmNoImagesDialog from "./confirmNoImagesDialog";
 import {
 	allFields,
@@ -7,11 +7,12 @@ import {
 	Steps,
 	type WizardFormData,
 } from "./fields";
+import type { LocationMapProps } from "./locationMap";
 import StepFour from "./steps/four";
 import StepOne from "./steps/one";
 import StepThree from "./steps/three";
 import StepTwo from "./steps/two";
-import type { CategoryWithSpecies, ContactInfo, LatLng } from "./types";
+import type { CategoryWithSpecies, ContactInfo } from "./types";
 
 const wizardFieldNames = new Set<string>(allFields);
 
@@ -32,6 +33,12 @@ interface WizardFormProps extends WizardPageProps {
 	initialData?: Partial<WizardFormData>;
 	/** Content shown above the identification step's fields. */
 	identificationNotice?: ReactNode;
+	/** Google Maps API key for the location step. */
+	googleApiKey?: string;
+	/** Google Map ID for advanced marker support. */
+	googleMapId?: string;
+	/** Map to show in the location step instead of Google Maps. */
+	customMap?: ComponentType<LocationMapProps>;
 }
 
 /** Multi-step report form with progress bar and per-step validation. */
@@ -42,10 +49,13 @@ export default function WizardForm({
 	initialStep = 0,
 	initialData,
 	identificationNotice,
+	googleApiKey,
+	googleMapId,
+	customMap,
 }: WizardFormProps) {
 	const [step, setStep] = useState(initialStep);
 	const [showNoImagesDialog, setShowNoImagesDialog] = useState(false);
-	const [exifLocation, setExifLocation] = useState<LatLng>();
+	const [exifLocation, setExifLocation] = useState<google.maps.LatLngLiteral>();
 	const [isResizingImages, setIsResizingImages] = useState(false);
 
 	const form = useForm<WizardFormData>({
@@ -108,6 +118,9 @@ export default function WizardForm({
 							form={form}
 							exifLocation={exifLocation}
 							hasImages={form.data.images.length > 0}
+							googleApiKey={googleApiKey}
+							googleMapId={googleMapId}
+							customMap={customMap}
 						/>
 					)}
 					{step === 3 && <StepFour form={form} />}

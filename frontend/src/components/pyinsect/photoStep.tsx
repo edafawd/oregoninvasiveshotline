@@ -1,11 +1,17 @@
-import { useId, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import CameraCapture from "./cameraCapture";
-import { detectSteps, MAX_STEP_PHOTOS, stepContents } from "./detectSteps";
-import ExampleCarousel from "./exampleCarousel";
-import PhotoCard from "./photoCard";
+import { MAX_STEP_PHOTOS } from "./detectSteps";
 import PhotoCrop from "./photoCrop";
-import type { DetectPhoto, DetectStep } from "./types";
+import StepOverview, { type StepArrival } from "./stepOverview";
+import type { DetectPhoto, DetectStep, PhotoSource } from "./types";
+
+interface PhotoToCrop {
+	file: File;
+	source: PhotoSource;
+	/** Changes with every photo, so that each one starts with a new crop box. */
+	id: number;
+}
 
 interface PhotoStepProps {
 	/** Step to show. */
@@ -14,6 +20,8 @@ interface PhotoStepProps {
 	photos: DetectPhoto[];
 	/** Folder the models are served from. */
 	modelUrl: string;
+	/** Whether the page just opened, so it should not scroll. */
+	isFirstScreen: boolean;
 	/** Called when this step's photos change. */
 	onChange: (photos: DetectPhoto[]) => void;
 	/** Goes to the previous step. Missing on the first step. */
@@ -22,21 +30,23 @@ interface PhotoStepProps {
 	onNext: () => void;
 }
 
-/** One Detect step: examples of what to look for, and up to three photos. */
+/** One Detect step: its overview, the camera, and the crop screen. */
 export default function PhotoStep({
 	step,
 	photos,
 	modelUrl,
+	isFirstScreen,
 	onChange,
 	onBack,
 	onNext,
 }: PhotoStepProps) {
-	const fileInputId = useId();
+	const libraryRef = useRef<HTMLInputElement>(null);
 	const phoneCameraRef = useRef<HTMLInputElement>(null);
 	const [cameraOpen, setCameraOpen] = useState(false);
-	const [fileToCrop, setFileToCrop] = useState<File>();
-	const content = stepContents[step];
-	const stepNumber = detectSteps.indexOf(step) + 1;
+	const [photoToCrop, setPhotoToCrop] = useState<PhotoToCrop>();
+	const [arrival, setArrival] = useState<StepArrival>(
+		isFirstScreen ? "page" : "step",
+	);
 	const roomLeft = MAX_STEP_PHOTOS - photos.length;
 
 	const createPhoto = (original: File, zoomed?: File): DetectPhoto => ({
@@ -47,12 +57,18 @@ export default function PhotoStep({
 		previewUrl: URL.createObjectURL(zoomed ?? original),
 	});
 
+	const closeCrop = () => {
+		setArrival("photo");
+		setPhotoToCrop(undefined);
+	};
+
 	/** A single photo can be zoomed in on. Several are added as they are. */
-	const addFiles = (files: File[]) => {
+	const addFiles = (files: File[], source: PhotoSource) => {
 		const images = files.filter((file) => file.type.startsWith("image/"));
 		if (images.length < files.length) toast.error("Only photos can be added.");
+		if (images.length === 0) return;
 		if (images.length === 1) {
-			setFileToCrop(images[0]);
+			setPhotoToCrop({ file: images[0], source, id: performance.now() });
 			return;
 		}
 		if (images.length > roomLeft) {
@@ -62,6 +78,7 @@ export default function PhotoStep({
 			...photos,
 			...images.slice(0, roomLeft).map((file) => createPhoto(file)),
 		]);
+		closeCrop();
 	};
 
 	const openCamera = () => {
@@ -73,95 +90,68 @@ export default function PhotoStep({
 		}
 	};
 
-	if (fileToCrop) {
-		return (
-			<PhotoCrop
-				file={fileToCrop}
-				modelUrl={modelUrl}
-				onCancel={() => setFileToCrop(undefined)}
-				onDone={(zoomed) => {
-					onChange([...photos, createPhoto(fileToCrop, zoomed)]);
-					setFileToCrop(undefined);
+	let screen = (
+		<StepOverview
+			// Opens again after adding photos, so that the page moves to them.
+			key={arrival}
+			step={step}
+			photos={photos}
+			arrival={arrival}
+			onChange={onChange}
+			onOpenCamera={openCamera}
+			onOpenLibrary={() => libraryRef.current?.click()}
+			onBack={onBack}
+			onNext={onNext}
+		/>
+	);
+	if (cameraOpen) {
+		screen = (
+			<CameraCapture
+				onCancel={() => {
+					setArrival("step");
+					setCameraOpen(false);
+				}}
+				onCapture={(photo) => {
+					setCameraOpen(false);
+					addFiles([photo], "camera");
 				}}
 			/>
 		);
-	}
-
-	if (cameraOpen) {
-		return (
-			<CameraCapture
-				onCancel={() => setCameraOpen(false)}
-				onCapture={(photo) => {
-					setCameraOpen(false);
-					setFileToCrop(photo);
+	} else if (photoToCrop) {
+		const { file, source, id } = photoToCrop;
+		screen = (
+			<PhotoCrop
+				key={id}
+				file={file}
+				modelUrl={modelUrl}
+				retryLabel={source === "library" ? "Choose another" : "Retake"}
+				onRetry={() => {
+					// The photo stays open in case the user doesn't pick a new one.
+					if (source === "library") libraryRef.current?.click();
+					else openCamera();
+				}}
+				onCancel={closeCrop}
+				onDone={(zoomed) => {
+					onChange([...photos, createPhoto(file, zoomed)]);
+					closeCrop();
 				}}
 			/>
 		);
 	}
 
 	return (
-		<div>
-			<p className="small mb-1 text-muted">
-				Detect {stepNumber} of {detectSteps.length}
-			</p>
-			<h2 className="h5">{content.title}</h2>
-			<ExampleCarousel key={step} examples={content.examples} />
-			<p>{content.tip}</p>
-
-			{photos.length > 0 && (
-				<div className="d-flex mb-3 flex-column gap-2">
-					{photos.map((photo, index) => (
-						<PhotoCard
-							key={photo.id}
-							photo={photo}
-							number={index + 1}
-							onSignChange={(sign) =>
-								onChange(
-									photos.map((other) =>
-										other.id === photo.id ? { ...other, sign } : other,
-									),
-								)
-							}
-							onRemove={() => {
-								URL.revokeObjectURL(photo.previewUrl);
-								onChange(photos.filter((other) => other.id !== photo.id));
-							}}
-						/>
-					))}
-				</div>
-			)}
-
-			{roomLeft > 0 && (
-				<>
-					<p className="fw-medium mb-2">
-						{content.prompt} ({photos.length} of {MAX_STEP_PHOTOS})
-					</p>
-					<div className="d-flex gap-2">
-						<button
-							type="button"
-							className="btn btn-outline-primary w-50"
-							onClick={openCamera}
-						>
-							<i className="bi bi-camera" /> Camera
-						</button>
-						<label
-							htmlFor={fileInputId}
-							className="btn btn-outline-primary w-50"
-						>
-							<i className="bi bi-images" /> Choose photos
-						</label>
-					</div>
-				</>
-			)}
+		<>
+			{screen}
+			{/* Always on the page, because some phones drop the photo if its input is removed. */}
 			<input
-				id={fileInputId}
+				ref={libraryRef}
 				type="file"
 				accept="image/*"
 				multiple
-				className="visually-hidden"
+				className="d-none"
 				data-testid="pyinsect-file-input"
 				onChange={(event) => {
-					addFiles(Array.from(event.target.files ?? []));
+					addFiles(Array.from(event.target.files ?? []), "library");
 					event.target.value = "";
 				}}
 			/>
@@ -171,22 +161,12 @@ export default function PhotoStep({
 				accept="image/*"
 				capture="environment"
 				className="d-none"
+				data-testid="pyinsect-camera-input"
 				onChange={(event) => {
-					addFiles(Array.from(event.target.files ?? []));
+					addFiles(Array.from(event.target.files ?? []), "phone");
 					event.target.value = "";
 				}}
 			/>
-
-			<div className="d-flex justify-content-end mt-4 gap-2">
-				{onBack && (
-					<button type="button" className="btn btn-secondary" onClick={onBack}>
-						Back
-					</button>
-				)}
-				<button type="button" className="btn btn-primary px-4" onClick={onNext}>
-					{photos.length > 0 ? "Next" : "Skip"}
-				</button>
-			</div>
-		</div>
+		</>
 	);
 }

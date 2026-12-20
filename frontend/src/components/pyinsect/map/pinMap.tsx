@@ -1,10 +1,10 @@
 import L from "leaflet";
 import { useEffect, useEffectEvent, useRef } from "react";
-import type { LatLng } from "../wizard/types";
+import type { LatLng } from "./types";
 import "leaflet/dist/leaflet.css";
 
 const pinIcon = L.divIcon({
-	className: "map-pin",
+	className: "pyinsect-map-pin",
 	html: '<i class="bi bi-geo-alt-fill"></i>',
 	iconSize: [40, 40],
 	iconAnchor: [20, 38],

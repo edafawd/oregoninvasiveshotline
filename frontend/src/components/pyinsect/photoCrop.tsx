@@ -11,10 +11,10 @@ import {
 } from "./cropBox";
 import { findInsect } from "./findInsect";
 import type { CropBox } from "./types";
+import { useArrival } from "./useArrival";
 
 const corners: Corner[] = ["nw", "ne", "sw", "se"];
 const KEY_STEP = 0.02;
-const ZOOM_STEP = 0.8;
 
 const arrowMoves: Record<string, [number, number]> = {
 	ArrowLeft: [-KEY_STEP, 0],
@@ -23,12 +23,27 @@ const arrowMoves: Record<string, [number, number]> = {
 	ArrowDown: [0, KEY_STEP],
 };
 
-interface Drag {
-	/** Dragged corner, or null when the whole box moves. */
-	corner: Corner | null;
-	startX: number;
-	startY: number;
-	startBox: CropBox;
+const keyScales: Record<string, number> = {
+	"+": 1.1,
+	"=": 1.1,
+	"-": 0.9,
+};
+
+/** A finger or mouse on the photo. */
+interface Pointer {
+	x: number;
+	y: number;
+}
+
+/** What the pointers are doing, and the box from before they started. */
+type Gesture =
+	| { type: "move" | Corner; start: Pointer; startBox: CropBox }
+	| { type: "pinch"; startSpread: number; startBox: CropBox };
+
+/** Returns the distance between the first two fingers. */
+function getSpread(pointers: Map<number, Pointer>) {
+	const [a, b] = [...pointers.values()];
+	return Math.hypot(a.x - b.x, a.y - b.y) || 1;
 }
 
 interface PhotoCropProps {
@@ -36,6 +51,10 @@ interface PhotoCropProps {
 	file: File;
 	/** Folder the models are served from. */
 	modelUrl: string;
+	/** Text of the button that replaces the photo. */
+	retryLabel: string;
+	/** Lets the user replace the photo. */
+	onRetry: () => void;
 	/** Called with the zoomed-in part, or undefined for the whole photo. */
 	onDone: (zoomed?: File) => void;
 	/** Drops the photo. */
@@ -46,16 +65,19 @@ interface PhotoCropProps {
 export default function PhotoCrop({
 	file,
 	modelUrl,
+	retryLabel,
+	onRetry,
 	onDone,
 	onCancel,
 }: PhotoCropProps) {
-	const imageRef = useRef<HTMLImageElement>(null);
-	const dragRef = useRef<Drag>(null);
+	const titleRef = useArrival<HTMLHeadingElement>();
+	const pointersRef = useRef(new Map<number, Pointer>());
+	const gestureRef = useRef<Gesture>(null);
 	const userMovedBox = useRef(false);
 	const [photoUrl, setPhotoUrl] = useState<string>();
 	const [box, setBox] = useState(FULL_PHOTO);
 	const [minimum, setMinimum] = useState({ width: 1, height: 1 });
-	const [saving, setSaving] = useState(false);
+	const [ready, setReady] = useState(false);
 
 	useEffect(() => {
 		const url = URL.createObjectURL(file);
@@ -66,6 +88,7 @@ export default function PhotoCrop({
 	const suggestBox = async (image: HTMLImageElement) => {
 		const nextMinimum = getMinimumSize(image.naturalWidth, image.naturalHeight);
 		setMinimum(nextMinimum);
+		setReady(true);
 		try {
 			const suggestion = await findInsect(image, modelUrl);
 			if (suggestion && !userMovedBox.current) {
@@ -81,41 +104,66 @@ export default function PhotoCrop({
 		setBox(next);
 	};
 
-	const startDrag = (event: PointerEvent, corner: Corner | null) => {
-		event.stopPropagation();
+	/** Starts moving the box, dragging a corner, or pinching with two fingers. */
+	const startGesture = (event: PointerEvent<HTMLElement>) => {
+		const pointers = pointersRef.current;
+		const start = { x: event.clientX, y: event.clientY };
+		pointers.set(event.pointerId, start);
+		// Keeps the gesture going when the finger slides off the photo.
 		event.currentTarget.setPointerCapture(event.pointerId);
-		dragRef.current = {
-			corner,
-			startX: event.clientX,
-			startY: event.clientY,
+
+		if (pointers.size === 2) {
+			gestureRef.current = {
+				type: "pinch",
+				startSpread: getSpread(pointers),
+				startBox: box,
+			};
+			return;
+		}
+		const part = (event.target as HTMLElement).dataset.cropPart;
+		if (pointers.size > 2 || !part) return;
+		gestureRef.current = {
+			type: part as "move" | Corner,
+			start,
 			startBox: box,
 		};
 	};
 
-	const drag = (event: PointerEvent) => {
-		const image = imageRef.current;
-		if (!dragRef.current || !image) return;
+	const continueGesture = (event: PointerEvent<HTMLElement>) => {
+		const pointers = pointersRef.current;
+		const gesture = gestureRef.current;
+		if (!pointers.has(event.pointerId)) return;
+		pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+		if (!gesture) return;
 
-		event.stopPropagation();
-		const { corner, startX, startY, startBox } = dragRef.current;
-		const dx = (event.clientX - startX) / image.clientWidth;
-		const dy = (event.clientY - startY) / image.clientHeight;
+		if (gesture.type === "pinch") {
+			// Spreading the fingers zooms in, which makes the box smaller.
+			const scale = gesture.startSpread / getSpread(pointers);
+			changeBox(scaleBox(gesture.startBox, scale, minimum));
+			return;
+		}
+
+		const { type, start, startBox } = gesture;
+		const stage = event.currentTarget.getBoundingClientRect();
+		const dx = (event.clientX - start.x) / stage.width;
+		const dy = (event.clientY - start.y) / stage.height;
 		changeBox(
-			corner
-				? dragCorner(startBox, corner, dx, dy, minimum)
-				: fitBox(
+			type === "move"
+				? fitBox(
 						{ ...startBox, x: startBox.x + dx, y: startBox.y + dy },
 						minimum,
-					),
+					)
+				: dragCorner(startBox, type, dx, dy, minimum),
 		);
 	};
 
-	const endDrag = () => {
-		dragRef.current = null;
+	const endGesture = (event: PointerEvent) => {
+		pointersRef.current.delete(event.pointerId);
+		gestureRef.current = null;
 	};
 
 	const finish = async () => {
-		setSaving(true);
+		setReady(false);
 		try {
 			onDone(await cropPhoto(file, box));
 		} catch {
@@ -125,20 +173,27 @@ export default function PhotoCrop({
 	};
 
 	return (
-		<div>
-			<h2 className="h5">Zoom in on what you found</h2>
-			<p className="small text-muted">
-				Drag the box onto the tree, damage, or insect. Pull the corners to
-				change its size.
+		<div className="detect-step">
+			<h2 ref={titleRef} className="screen-title" tabIndex={-1}>
+				Zoom in on what you found
+			</h2>
+			<p>
+				Drag the box onto the tree, damage, or bug. Pull the corners (or pinch)
+				to make it bigger or smaller. Then press <strong>Next</strong>.
 			</p>
-			<div className="text-center">
-				<div className="position-relative d-inline-block overflow-hidden">
+			<div className="glass-panel">
+				<div
+					className="crop-stage"
+					data-testid="crop-stage"
+					onPointerDown={startGesture}
+					onPointerMove={continueGesture}
+					onPointerUp={endGesture}
+					onPointerCancel={endGesture}
+				>
 					<img
-						ref={imageRef}
 						src={photoUrl}
 						alt="What you are reporting"
-						className="d-block mw-100"
-						style={{ maxHeight: "55vh" }}
+						draggable={false}
 						onLoad={(event) => suggestBox(event.currentTarget)}
 						onError={() => {
 							// React renders once before the photo's URL exists.
@@ -151,29 +206,29 @@ export default function PhotoCrop({
 					<div
 						className="crop-box"
 						role="group"
-						// biome-ignore lint/a11y/noNoninteractiveTabindex: Arrow keys move the box.
+						// biome-ignore lint/a11y/noNoninteractiveTabindex: Keys move and resize the box.
 						tabIndex={0}
-						aria-label="Zoom box. Arrow keys move it."
+						aria-label="Zoom box. Arrow keys move it. Plus and minus make it bigger or smaller."
 						data-testid="crop-box"
+						data-crop-part="move"
 						style={{
 							left: `${box.x * 100}%`,
 							top: `${box.y * 100}%`,
 							width: `${box.width * 100}%`,
 							height: `${box.height * 100}%`,
 						}}
-						onPointerDown={(event) => startDrag(event, null)}
-						onPointerMove={drag}
-						onPointerUp={endDrag}
-						onPointerCancel={endDrag}
 						onKeyDown={(event) => {
 							const move = arrowMoves[event.key];
-							if (!move) return;
+							const scale = keyScales[event.key];
+							if (!move && !scale) return;
 							event.preventDefault();
 							changeBox(
-								fitBox(
-									{ ...box, x: box.x + move[0], y: box.y + move[1] },
-									minimum,
-								),
+								move
+									? fitBox(
+											{ ...box, x: box.x + move[0], y: box.y + move[1] },
+											minimum,
+										)
+									: scaleBox(box, scale, minimum),
 							);
 						}}
 					>
@@ -181,56 +236,32 @@ export default function PhotoCrop({
 							<span
 								key={corner}
 								className={`crop-handle crop-handle-${corner}`}
-								onPointerDown={(event) => startDrag(event, corner)}
-								onPointerMove={drag}
-								onPointerUp={endDrag}
-								onPointerCancel={endDrag}
+								data-crop-part={corner}
 							/>
 						))}
 					</div>
 				</div>
-			</div>
-			<div className="d-flex justify-content-between mt-3 flex-wrap gap-2">
-				<div className="btn-group">
-					<button
-						type="button"
-						className="btn btn-outline-secondary"
-						aria-label="Smaller box"
-						onClick={() => changeBox(scaleBox(box, ZOOM_STEP, minimum))}
-					>
-						<i className="bi bi-dash-lg" />
+				<div className="button-row">
+					<button type="button" className="glass-button" onClick={onCancel}>
+						Cancel
+					</button>
+					<button type="button" className="glass-button" onClick={onRetry}>
+						{retryLabel}
 					</button>
 					<button
 						type="button"
-						className="btn btn-outline-secondary"
-						aria-label="Bigger box"
-						onClick={() => changeBox(scaleBox(box, 1 / ZOOM_STEP, minimum))}
-					>
-						<i className="bi bi-plus-lg" />
-					</button>
-					<button
-						type="button"
-						className="btn btn-outline-secondary"
+						className="glass-button"
 						onClick={() => changeBox(FULL_PHOTO)}
 					>
 						Whole photo
 					</button>
-				</div>
-				<div className="d-flex gap-2">
 					<button
 						type="button"
-						className="btn btn-secondary"
-						onClick={onCancel}
-					>
-						Cancel
-					</button>
-					<button
-						type="button"
-						className="btn btn-primary"
+						className="glass-button glass-button-main"
 						onClick={finish}
-						disabled={saving}
+						disabled={!ready}
 					>
-						Use photo
+						Next
 					</button>
 				</div>
 			</div>

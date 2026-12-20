@@ -2,7 +2,6 @@ import clsx from "clsx";
 import ExifReader from "exifreader";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import type { LatLng } from "../../wizard/types";
 import ImageThumb from "./imageThumbnail";
 import { resizeImage } from "./resizeImage";
 
@@ -16,7 +15,7 @@ interface ImageUploadProps {
 	/** Called when the images or captions change. */
 	onChange: (images: File[], captions: string[]) => void;
 	/** Called when the EXIF-based location changes. */
-	onExifLocationChange: (location?: LatLng) => void;
+	onExifLocationChange: (location?: google.maps.LatLngLiteral) => void;
 	/** Called when image resizing starts or finishes. */
 	onResizingChange?: (resizing: boolean) => void;
 	/** Max number of images allowed. Defaults to 10. */
@@ -54,7 +53,7 @@ export default function ImageUpload({
 	const [resizing, setResizing] = useState(false);
 	// Key should be `${file.name}-${file.lastModified}` to avoid collisions as much as possible without using the actual file/hash.
 	const imageLocations = useMemo(
-		() => new Map<`${string}-${string}`, LatLng>(),
+		() => new Map<`${string}-${string}`, google.maps.LatLngLiteral>(),
 		[],
 	);
 	const locationVersion = useRef(0);

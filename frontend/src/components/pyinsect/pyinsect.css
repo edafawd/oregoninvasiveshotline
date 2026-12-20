@@ -1,0 +1,743 @@
+/* Pyinsect's look, adapted from assets/site.css in github.com/wizkidzai/pyinsect. */
+.pyinsect {
+	--ink: #15241b;
+	--muted: #4d5d53;
+	--accent: #2f6b45;
+	--accent-soft: rgba(47, 107, 69, 0.14);
+	--on-accent: #fff;
+	--alert: #b3261e;
+	--warm-soft: rgba(255, 198, 140, 0.28);
+	--tile: rgba(255, 255, 255, 0.3);
+	--glass: rgba(255, 255, 255, 0.42);
+	--glass-strong: rgba(255, 255, 255, 0.62);
+	--glass-edge: rgba(255, 255, 255, 0.7);
+	--glass-shadow:
+		0 10px 34px rgba(25, 45, 35, 0.14), 0 1px 3px rgba(25, 45, 35, 0.08);
+	--glass-shine:
+		inset 0 1px 0 rgba(255, 255, 255, 0.9),
+		inset 0 -1px 0 rgba(255, 255, 255, 0.25);
+	--blur: blur(22px) saturate(175%);
+	--accent-fill: linear-gradient(
+		180deg,
+		color-mix(in srgb, var(--accent) 78%, #fff) 0%,
+		var(--accent) 100%
+	);
+	--backdrop:
+		radial-gradient(
+			42rem 32rem at 8% 6%,
+			rgba(126, 211, 160, 0.75),
+			transparent 62%
+		),
+		radial-gradient(
+			36rem 30rem at 96% 14%,
+			rgba(132, 196, 255, 0.65),
+			transparent 60%
+		),
+		radial-gradient(
+			40rem 34rem at 78% 92%,
+			rgba(255, 198, 140, 0.6),
+			transparent 62%
+		),
+		radial-gradient(
+			34rem 30rem at 4% 88%,
+			rgba(201, 170, 255, 0.55),
+			transparent 60%
+		),
+		radial-gradient(
+			30rem 26rem at 45% 52%,
+			rgba(150, 225, 205, 0.45),
+			transparent 65%
+		),
+		linear-gradient(160deg, #eef6ef 0%, #f3f1ea 100%);
+
+	background: var(--backdrop);
+	color: var(--ink);
+}
+
+@media (prefers-color-scheme: dark) {
+	.pyinsect {
+		--ink: #e8efe9;
+		--muted: #a3b2a8;
+		--accent: #86d3a1;
+		--accent-soft: rgba(134, 211, 161, 0.16);
+		--on-accent: #0d1411;
+		--alert: #ff8f80;
+		--warm-soft: rgba(255, 179, 92, 0.14);
+		--tile: rgba(255, 255, 255, 0.06);
+		--glass: rgba(28, 38, 33, 0.45);
+		--glass-strong: rgba(36, 48, 42, 0.62);
+		--glass-edge: rgba(255, 255, 255, 0.14);
+		--glass-shadow:
+			0 12px 38px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.3);
+		--glass-shine:
+			inset 0 1px 0 rgba(255, 255, 255, 0.16),
+			inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+		--backdrop:
+			radial-gradient(
+				42rem 32rem at 8% 6%,
+				rgba(46, 140, 92, 0.55),
+				transparent 62%
+			),
+			radial-gradient(
+				36rem 30rem at 96% 14%,
+				rgba(48, 98, 170, 0.5),
+				transparent 60%
+			),
+			radial-gradient(
+				40rem 34rem at 78% 92%,
+				rgba(150, 90, 40, 0.42),
+				transparent 62%
+			),
+			radial-gradient(
+				34rem 30rem at 4% 88%,
+				rgba(110, 70, 170, 0.42),
+				transparent 60%
+			),
+			radial-gradient(
+				30rem 26rem at 45% 52%,
+				rgba(40, 120, 110, 0.3),
+				transparent 65%
+			),
+			linear-gradient(160deg, #0d1411 0%, #121516 100%);
+		color-scheme: dark;
+	}
+}
+
+@keyframes pyinsect-pulse {
+	50% {
+		opacity: 0.25;
+	}
+}
+
+/* The crop box starts as big as the photo. It shrinks once to show where it is. */
+@keyframes pyinsect-crop-hello {
+	0%,
+	100% {
+		transform: scale(1);
+	}
+	35%,
+	65% {
+		transform: scale(0.8);
+	}
+}
+
+/* Pin of the OpenStreetMap map in the location step. */
+.pyinsect-map-pin {
+	color: #dc3545;
+	font-size: 2.5rem;
+	line-height: 1;
+}
+
+.pyinsect-summary {
+	padding: 16px;
+	border-radius: 22px;
+}
+
+.pyinsect {
+	a {
+		color: var(--accent);
+	}
+
+	button:focus-visible,
+	a:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
+
+	.alert-warning,
+	.glass-panel,
+	.ai-status {
+		border: 1px solid var(--glass-edge);
+		background: var(--glass);
+		box-shadow: var(--glass-shadow), var(--glass-shine);
+		color: var(--ink);
+		-webkit-backdrop-filter: var(--blur);
+		backdrop-filter: var(--blur);
+	}
+
+	.alert-warning {
+		border-radius: 16px;
+		background: var(--warm-soft);
+	}
+
+	.glass-panel {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		padding: 14px;
+		border-radius: 22px;
+	}
+
+	.screen-title {
+		margin: 0;
+		outline: none;
+		font-size: clamp(26px, 6vw, 34px);
+		font-weight: 700;
+		line-height: 1.05;
+		text-wrap: balance;
+		/* Keeps the progress bar above the title in view. */
+		scroll-margin-top: 80px;
+	}
+
+	/* Small label that shows whether the AI is ready. */
+	.ai-status {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		margin-bottom: 14px;
+		padding: 4px 12px;
+		border-radius: 999px;
+		color: var(--muted);
+		font-size: 13px;
+
+		button {
+			padding: 0;
+			border: 0;
+			background: none;
+			color: var(--accent);
+			font-weight: 600;
+			text-decoration: underline;
+		}
+	}
+
+	.ai-status-dot {
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		background: var(--muted);
+	}
+
+	.ai-status-loading .ai-status-dot,
+	.checking {
+		animation: pyinsect-pulse 1.2s ease-in-out infinite;
+	}
+
+	.ai-status-ready .ai-status-dot {
+		background: var(--accent);
+		box-shadow: 0 0 8px var(--accent);
+	}
+
+	.ai-status-failed {
+		color: var(--alert);
+
+		.ai-status-dot {
+			background: var(--alert);
+		}
+	}
+
+	.detect-step {
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+
+		p {
+			margin: 0;
+		}
+	}
+
+	.step-count {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		color: var(--muted);
+		font-size: 12px;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+	}
+
+	.step-bar {
+		display: flex;
+		gap: 6px;
+
+		span {
+			width: 28px;
+			height: 6px;
+			border-radius: 3px;
+			background: var(--accent-soft);
+		}
+
+		.done {
+			background: color-mix(in srgb, var(--accent) 50%, transparent);
+		}
+
+		.now {
+			background: var(--accent);
+		}
+	}
+
+	.carousel-frame {
+		position: relative;
+	}
+
+	.carousel-track {
+		display: flex;
+		margin: 0;
+		padding: 0;
+		overflow-x: auto;
+		border-radius: 22px;
+		background: #0d1411;
+		box-shadow: var(--glass-shadow);
+		list-style: none;
+		scroll-snap-type: x mandatory;
+		scrollbar-width: none;
+	}
+
+	.slide {
+		position: relative;
+		flex: 0 0 100%;
+		scroll-snap-align: start;
+
+		img {
+			display: block;
+			width: 100%;
+			max-height: 52vh;
+			aspect-ratio: 4 / 3;
+			object-fit: cover;
+		}
+	}
+
+	.slide-caption {
+		position: absolute;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		padding: 32px 14px 10px;
+		background: linear-gradient(to top, rgba(0, 0, 0, 0.75), transparent);
+		color: #fff;
+		font-size: 15px;
+
+		a {
+			color: rgba(255, 255, 255, 0.85);
+			font-size: 11px;
+		}
+	}
+
+	.carousel-dots {
+		display: flex;
+		justify-content: center;
+		gap: 8px;
+		margin-top: 10px;
+
+		button {
+			width: 10px;
+			height: 10px;
+			padding: 0;
+			border: 0;
+			border-radius: 5px;
+			background: color-mix(in srgb, var(--muted) 45%, transparent);
+			transition:
+				width 0.2s,
+				background 0.2s;
+		}
+
+		button[aria-current="true"] {
+			width: 24px;
+			background: var(--accent);
+		}
+	}
+
+	.carousel-arrow {
+		position: absolute;
+		top: calc(50% - 30px);
+		width: 40px;
+		height: 40px;
+		border: 1px solid var(--glass-edge);
+		border-radius: 50%;
+		background: var(--glass-strong);
+		box-shadow: var(--glass-shadow);
+		color: var(--ink);
+		line-height: 1;
+	}
+
+	.carousel-arrow-previous {
+		left: 10px;
+	}
+
+	.carousel-arrow-next {
+		right: 10px;
+	}
+
+	.thumbs {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+		gap: 10px;
+	}
+
+	.thumbs-title {
+		outline: none;
+		font-weight: 600;
+		scroll-margin-top: 80px;
+	}
+
+	.thumb {
+		position: relative;
+		padding: 6px;
+		border: 1px solid var(--glass-edge);
+		border-radius: 16px;
+		background: var(--glass-strong);
+
+		img {
+			display: block;
+			width: 100%;
+			aspect-ratio: 1;
+			border-radius: 11px;
+			object-fit: cover;
+		}
+	}
+
+	.thumb-remove {
+		position: absolute;
+		top: 10px;
+		right: 10px;
+		width: 30px;
+		height: 30px;
+		border: 0;
+		border-radius: 50%;
+		background: rgba(0, 0, 0, 0.6);
+		color: #fff;
+		font-size: 14px;
+	}
+
+	.sign-choices {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px;
+		margin-top: 6px;
+		font-size: 12px;
+
+		button {
+			padding: 4px 9px;
+			border: 1.5px solid color-mix(in srgb, var(--accent) 55%, transparent);
+			border-radius: 999px;
+			background: transparent;
+			color: var(--ink);
+			font-weight: 600;
+		}
+
+		button[aria-pressed="true"] {
+			border-color: var(--accent);
+			background: var(--accent);
+			color: var(--on-accent);
+		}
+	}
+
+	.step-ask {
+		font-weight: 600;
+	}
+
+	.step-actions {
+		display: flex;
+		gap: 8px;
+	}
+
+	.step-tile {
+		display: flex;
+		flex: 1 1 0;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 2px;
+		min-width: 0;
+		max-width: 150px;
+		min-height: 76px;
+		padding: 8px 4px;
+		border: 1px solid var(--glass-edge);
+		border-radius: 16px;
+		background: var(--tile);
+		box-shadow: 0 2px 8px rgba(25, 45, 35, 0.1);
+		color: var(--ink);
+		font-size: 13px;
+		font-weight: 600;
+		line-height: 1.15;
+		transition:
+			transform 0.12s,
+			background 0.15s;
+
+		i {
+			font-size: 26px;
+			line-height: 1.1;
+		}
+
+		&:hover {
+			background: var(--accent-soft);
+		}
+
+		&:active {
+			transform: scale(0.95);
+		}
+	}
+
+	.step-tile-main,
+	.step-tile-main:hover {
+		border-color: rgba(255, 255, 255, 0.35);
+		background: var(--accent-fill);
+		box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 40%, transparent);
+		color: var(--on-accent);
+	}
+
+	.glass-button {
+		padding: 10px 18px;
+		border: 1px solid var(--glass-edge);
+		border-radius: 999px;
+		background: var(--glass-strong);
+		box-shadow:
+			0 2px 10px rgba(25, 45, 35, 0.1),
+			var(--glass-shine);
+		color: var(--ink);
+		font-size: 14px;
+		font-weight: 500;
+
+		&:hover:not(:disabled) {
+			color: var(--accent);
+		}
+
+		&:disabled {
+			opacity: 0.5;
+		}
+	}
+
+	.glass-button-main,
+	.glass-button-main:hover:not(:disabled) {
+		border-color: rgba(255, 255, 255, 0.35);
+		background: var(--accent-fill);
+		box-shadow:
+			0 4px 16px color-mix(in srgb, var(--accent) 40%, transparent),
+			inset 0 1px 0 rgba(255, 255, 255, 0.45);
+		color: var(--on-accent);
+	}
+
+	.button-row {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		gap: 10px;
+
+		:first-child {
+			margin-right: auto;
+		}
+	}
+
+	/* The stage shrinks to the photo, so the box's sizes are shares of the photo. */
+	.crop-stage {
+		position: relative;
+		width: fit-content;
+		max-width: 100%;
+		margin: 0 auto;
+		overflow: hidden;
+		border-radius: 16px;
+		background: #000;
+		touch-action: none;
+		user-select: none;
+		-webkit-user-select: none;
+
+		img {
+			display: block;
+			max-width: 100%;
+			max-height: 60vh;
+			pointer-events: none;
+		}
+	}
+
+	.crop-box {
+		position: absolute;
+		border: 4px solid #ffd43b;
+		/* Darkens everything outside the box. */
+		box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.5);
+		cursor: move;
+		outline: none;
+		animation: pyinsect-crop-hello 1.4s ease-in-out;
+
+		&:focus-visible {
+			border-color: #fff;
+		}
+	}
+
+	/* Big enough to grab with a finger. */
+	.crop-handle {
+		position: absolute;
+		width: 48px;
+		height: 48px;
+
+		&::after {
+			position: absolute;
+			width: 22px;
+			height: 22px;
+			border: 6px solid #ffd43b;
+			content: "";
+		}
+	}
+
+	.crop-handle-nw {
+		top: -16px;
+		left: -16px;
+		cursor: nwse-resize;
+
+		&::after {
+			top: 14px;
+			left: 14px;
+			border-right: 0;
+			border-bottom: 0;
+		}
+	}
+
+	.crop-handle-ne {
+		top: -16px;
+		right: -16px;
+		cursor: nesw-resize;
+
+		&::after {
+			top: 14px;
+			right: 14px;
+			border-bottom: 0;
+			border-left: 0;
+		}
+	}
+
+	.crop-handle-sw {
+		bottom: -16px;
+		left: -16px;
+		cursor: nesw-resize;
+
+		&::after {
+			bottom: 14px;
+			left: 14px;
+			border-top: 0;
+			border-right: 0;
+		}
+	}
+
+	.crop-handle-se {
+		right: -16px;
+		bottom: -16px;
+		cursor: nwse-resize;
+
+		&::after {
+			right: 14px;
+			bottom: 14px;
+			border-top: 0;
+			border-left: 0;
+		}
+	}
+
+	.viewfinder {
+		position: relative;
+		width: 100%;
+		max-height: 70vh;
+		aspect-ratio: 4 / 3;
+		overflow: hidden;
+		border-radius: 20px;
+		background: #000;
+
+		video {
+			display: block;
+			width: 100%;
+			height: 100%;
+			object-fit: cover;
+		}
+	}
+
+	.camera-message {
+		position: absolute;
+		right: 12px;
+		bottom: 12px;
+		left: 12px;
+		padding: 10px 14px;
+		border: 1px solid rgba(255, 255, 255, 0.18);
+		border-radius: 14px;
+		background: rgba(20, 24, 22, 0.55);
+		color: #fff;
+		font-size: 14px;
+	}
+
+	.camera-bar {
+		display: grid;
+		grid-template-columns: 1fr auto 1fr;
+		align-items: center;
+		justify-items: start;
+	}
+
+	.shutter {
+		width: 70px;
+		height: 70px;
+		padding: 0;
+		border: 3px solid rgba(255, 255, 255, 0.85);
+		border-radius: 50%;
+		background: radial-gradient(
+			circle at 50% 35%,
+			color-mix(in srgb, var(--accent) 65%, #fff) 0%,
+			var(--accent) 70%
+		);
+		box-shadow:
+			0 0 0 4px var(--glass-strong),
+			0 6px 20px color-mix(in srgb, var(--accent) 45%, transparent);
+
+		&:disabled {
+			opacity: 0.4;
+		}
+	}
+
+	.checking {
+		color: var(--muted);
+	}
+
+	.result-row {
+		display: grid;
+		grid-template-columns: 64px minmax(0, 1fr);
+		align-items: center;
+		gap: 12px;
+		margin-top: 12px;
+		font-size: 14px;
+
+		img {
+			width: 64px;
+			height: 64px;
+			border-radius: 12px;
+			object-fit: cover;
+		}
+	}
+
+	.guess {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 2px 10px;
+		margin-bottom: 6px;
+	}
+
+	.guess-track {
+		grid-column: 1 / -1;
+		height: 6px;
+		overflow: hidden;
+		border-radius: 3px;
+		background: var(--accent-soft);
+
+		div {
+			height: 100%;
+			border-radius: 3px;
+			background: var(--accent-fill);
+		}
+	}
+
+	.invasive-heading {
+		color: var(--alert);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.pyinsect {
+		.ai-status-dot,
+		.checking,
+		.crop-box {
+			animation: none;
+		}
+
+		.step-tile,
+		.carousel-dots button {
+			transition: none;
+		}
+	}
+}

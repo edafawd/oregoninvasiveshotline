@@ -1,14 +1,17 @@
 /// <reference lib="dom" />
 
-import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { TEST_COORDS } from "../wizard/shared";
+import {
+	blockModels,
+	clickButton,
+	EAB_PHOTO,
+	expectStep,
+	PYINSECT_URL,
+	STEP_TITLES,
+	skipSteps,
+} from "./shared";
 
-const PYINSECT_URL = "/reports/create-pyinsect";
-const EAB_PHOTO = path.resolve(
-	process.cwd(),
-	"oregoninvasiveshotline/static/img/pyinsect/eab-on-leaf.jpg",
-);
 const AI_WARNING = "AI might not always be correct";
 
 test.use({
@@ -18,24 +21,16 @@ test.use({
 
 /** Skips the tree and damage steps, then checks a photo of an emerald ash borer. */
 async function checkBeetlePhoto(page: Page) {
-	const main = page.getByRole("main");
-	await expect(
-		page.getByRole("heading", { name: "Check your tree" }),
-	).toBeVisible({ timeout: 60_000 });
+	await expectStep(page, STEP_TITLES[0]);
 	await expect(page.getByText(AI_WARNING)).toBeVisible();
-	await main.getByRole("button", { name: "Skip" }).click();
-	await expect(
-		page.getByRole("heading", { name: "Check for signs of damage" }),
-	).toBeVisible();
-	await main.getByRole("button", { name: "Skip" }).click();
-	await expect(
-		page.getByRole("heading", { name: "Check for an EAB" }),
-	).toBeVisible();
+	await skipSteps(page, 2);
+	await expectStep(page, STEP_TITLES[2]);
 
 	await page.getByTestId("pyinsect-file-input").setInputFiles(EAB_PHOTO);
 	await expect(page.getByTestId("crop-box")).toBeVisible();
-	await main.getByRole("button", { name: "Use photo" }).click();
-	await main.getByRole("button", { name: "Next", exact: true }).click();
+	await clickButton(page, "Next");
+	await expect(page.getByText("Your photos (1 of 3)")).toBeVisible();
+	await clickButton(page, "See results");
 	await expect(page.getByTestId("pyinsect-summary")).toContainText(
 		"Emerald Ash Borer",
 		{ timeout: 60_000 },
@@ -93,21 +88,14 @@ test.describe("pyinsect detect", () => {
 
 	test("submits a report when the AI cannot load", async ({ page }) => {
 		const main = page.getByRole("main");
-		await page.route("**/*.onnx", (route) => route.abort());
+		await blockModels(page);
 		await page.goto(PYINSECT_URL);
 
-		await expect(
-			page.getByRole("heading", { name: "The AI couldn't load" }),
-		).toBeVisible();
-		await main.getByRole("button", { name: "Continue without" }).click();
-		for (const title of [
-			"Check your tree",
-			"Check for signs of damage",
-			"Check for an EAB",
-		]) {
-			await expect(page.getByRole("heading", { name: title })).toBeVisible();
-			await main.getByRole("button", { name: "Skip" }).click();
-		}
+		await expect(page.getByTestId("ai-status")).toContainText(
+			"The AI couldn't load",
+		);
+		await expect(main.getByRole("button", { name: "Try again" })).toBeVisible();
+		await skipSteps(page, 3);
 
 		await expect(page.locator("#category")).toHaveValue("Insects");
 		await expect(page.locator("#is_species_unknown")).toBeChecked();
@@ -125,5 +113,67 @@ test.describe("pyinsect detect", () => {
 			waitUntil: "commit",
 		});
 		await expect(page.getByText("Report submitted successfully")).toBeVisible();
+	});
+
+	test("lets the user start before the AI has loaded", async ({ page }) => {
+		let continueDownload = () => {};
+		const downloadAllowed = new Promise<void>((resolve) => {
+			continueDownload = resolve;
+		});
+		await page.route("**/*.onnx", async (route) => {
+			await downloadAllowed;
+			await route.abort();
+		});
+		await page.goto(PYINSECT_URL);
+
+		await expect(page.getByTestId("ai-status")).toHaveText(
+			"Loading the AI… 0%",
+		);
+		await skipSteps(page, 2);
+		await page.getByTestId("pyinsect-file-input").setInputFiles(EAB_PHOTO);
+		await clickButton(page, "Next");
+		await clickButton(page, "See results");
+		await expect(page.getByText("Getting the AI ready…")).toBeVisible();
+
+		continueDownload();
+		await expect(
+			page.getByRole("heading", { name: "The AI couldn't check your photos" }),
+		).toBeVisible();
+		await clickButton(page, "Continue without AI");
+		await expect(page.locator("#category")).toHaveValue("Insects");
+		await expect(page.locator("#is_species_unknown")).toBeChecked();
+	});
+
+	test("goes back, shows examples, and keeps the photos of each step", async ({
+		page,
+	}) => {
+		await blockModels(page);
+		await page.goto(PYINSECT_URL);
+		const main = page.getByRole("main");
+		await expect(main.getByText("Detect 1 of 3")).toBeVisible();
+		await expect(main.getByRole("button", { name: "Back" })).toHaveCount(0);
+
+		await main.getByRole("button", { name: "Next example" }).click();
+		await expect(
+			main.getByRole("button", { name: /^Example 2:/ }),
+		).toHaveAttribute("aria-current", "true");
+
+		await skipSteps(page, 1);
+		await page
+			.getByTestId("pyinsect-file-input")
+			.setInputFiles([EAB_PHOTO, EAB_PHOTO]);
+		await expect(main.getByText("Your photos (2 of 3)")).toBeVisible();
+		const hole = main
+			.getByRole("button", { name: "D-shaped hole", exact: true })
+			.first();
+		await hole.click();
+		await expect(hole).toHaveAttribute("aria-pressed", "true");
+		await main.getByRole("button", { name: "Remove photo 2" }).click();
+
+		await clickButton(page, "Back");
+		await expectStep(page, STEP_TITLES[0]);
+		await clickButton(page, "Skip");
+		await expect(main.getByText("Your photos (1 of 3)")).toBeVisible();
+		await expect(hole).toHaveAttribute("aria-pressed", "true");
 	});
 });

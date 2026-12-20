@@ -61,3 +61,9 @@ export interface CropBox {
 	width: number;
 	height: number;
 }
+
+/** Whether the AI can be used yet. */
+export type ModelState = "loading" | "ready" | "failed";
+
+/** Where a photo came from: this page's camera, the phone's camera app, or the photo library. */
+export type PhotoSource = "camera" | "phone" | "library";

@@ -1,26 +1,18 @@
 import { expect, type Page, test } from "@playwright/test";
-import {
-	fillStepOne,
-	mockCurrentLocationFailure,
-	openWizard,
-	selectFirstComboboxOption,
-} from "./shared";
+import { mockCurrentLocationFailure } from "../wizard/shared";
+import { blockModels, clickButton, PYINSECT_URL, skipSteps } from "./shared";
 
 /** Opens the location step without photos or a current location. */
 async function openLocationStep(page: Page) {
-	const wizard = page.getByRole("main");
 	await mockCurrentLocationFailure(page, "Location is blocked.");
-	await openWizard(page);
-	await fillStepOne(page, "A single plant near a wetland.");
-	await wizard.getByRole("button", { name: "Next" }).click();
-	await page.getByRole("button", { name: "Continue without photos" }).click();
-	await selectFirstComboboxOption(page, "category");
-	await page.locator("#is_species_unknown").check();
-	await wizard.getByRole("button", { name: "Next" }).click();
+	await blockModels(page);
+	await page.goto(PYINSECT_URL);
+	await skipSteps(page, 3);
+	await clickButton(page, "Next");
 	await expect(page.getByTestId("location-map")).toBeVisible();
 }
 
-test.describe("location map", () => {
+test.describe("pyinsect location map", () => {
 	test("lets the user pick a location without Google Maps", async ({
 		page,
 	}) => {
