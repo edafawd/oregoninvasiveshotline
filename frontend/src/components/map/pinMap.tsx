@@ -1,8 +1,14 @@
-import type L from "leaflet";
+import L from "leaflet";
 import { useEffect, useEffectEvent, useRef } from "react";
 import type { LatLng } from "../wizard/types";
-import { createMap } from "./createMap";
-import { createPin } from "./createPin";
+import "leaflet/dist/leaflet.css";
+
+const pinIcon = L.divIcon({
+	className: "map-pin",
+	html: '<i class="bi bi-geo-alt-fill"></i>',
+	iconSize: [40, 40],
+	iconAnchor: [20, 38],
+});
 
 /** Area of the map to show. */
 export interface MapView {
@@ -34,7 +40,13 @@ export default function PinMap({ view, marker, onSelect }: PinMapProps) {
 	useEffect(() => {
 		if (!containerRef.current) return;
 
-		const map = createMap(containerRef.current);
+		// Scrolling the page should not get stuck zooming the map.
+		const map = L.map(containerRef.current, { scrollWheelZoom: false });
+		L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+			maxZoom: 19,
+			attribution:
+				'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+		}).addTo(map);
 		map.on("click", (event) => selectLocation(event.latlng.wrap()));
 		mapRef.current = map;
 
@@ -62,7 +74,12 @@ export default function PinMap({ view, marker, onSelect }: PinMapProps) {
 			return;
 		}
 
-		const pin = createPin(marker).addTo(mapRef.current);
+		const pin = L.marker(marker, {
+			icon: pinIcon,
+			draggable: true,
+			title: "Drag to adjust the location",
+			alt: "Selected location",
+		}).addTo(mapRef.current);
 		pin.on("dragend", () => selectLocation(pin.getLatLng().wrap()));
 		pinRef.current = pin;
 	}, [marker]);
@@ -72,7 +89,8 @@ export default function PinMap({ view, marker, onSelect }: PinMapProps) {
 			ref={containerRef}
 			data-testid="location-map"
 			className="rounded border"
-			style={{ height: "360px" }}
+			// Keeps Leaflet's high z-indexes from covering dropdowns and dialogs.
+			style={{ height: "360px", isolation: "isolate" }}
 		/>
 	);
 }

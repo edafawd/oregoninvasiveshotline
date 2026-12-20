@@ -3,6 +3,10 @@ secrets:
     file: docker/secrets/secret_key.txt
   DB_PASSWORD:
     file: docker/secrets/db_password.txt
+  GOOGLE_API_KEY:
+    file: docker/secrets/google_api_key.txt
+  GOOGLE_MAP_ID:
+    file: docker/secrets/google_map_id.txt
 
 networks:
   default:
@@ -72,6 +76,8 @@ services:
     secrets:
       - SECRET_KEY
       - DB_PASSWORD
+      - GOOGLE_API_KEY
+      - GOOGLE_MAP_ID
     user: '${USER_ID}'
 
   vite-build:

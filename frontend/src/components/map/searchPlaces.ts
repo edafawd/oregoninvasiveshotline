@@ -34,8 +34,7 @@ export async function searchPlaces(query: string): Promise<Place[]> {
 		viewbox: OREGON_VIEWBOX,
 		limit: "5",
 	});
-	// The Sentry script in base.html hides the global `fetch` name.
-	const response = await window.fetch(`${SEARCH_URL}?${params}`);
+	const response = await fetch(`${SEARCH_URL}?${params}`);
 	if (!response.ok) throw new Error(`Place search failed: ${response.status}`);
 
 	const results: NominatimResult[] = await response.json();

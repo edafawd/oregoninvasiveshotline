@@ -1,4 +1,4 @@
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import babel from "@rolldown/plugin-babel";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
@@ -36,9 +36,8 @@ export default defineConfig(({ mode }) => {
 			outDir: resolve(OUTPUT_DIR),
 			rollupOptions: {
 				input: {
-					main: resolve(INPUT_DIR, "src/main.tsx"),
-					templateMaps: resolve(INPUT_DIR, "src/templateMaps/index.ts"),
-					css: resolve(INPUT_DIR, "src/main.css"),
+					main: join(INPUT_DIR, "/src/main.tsx"),
+					css: join(INPUT_DIR, "/src/main.css"),
 				},
 			},
 		},

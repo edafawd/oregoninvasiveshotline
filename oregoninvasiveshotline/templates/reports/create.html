@@ -48,9 +48,9 @@ Report an Invader
         <p>
           <div class="form-group address">
             <label for="address">Address</label>
-            <input class="form-control" type="text" id="address" aria-describedby="address-status">
-            <span style="display:none" class="loader"></span>
-            <p class="form-text text-danger" id="address-status" role="status"></p>
+            <input class="form-control" type="text" id="address">
+              <span style="display:none" class="loader"></span>
+            </input>
           </div>
         </p>
         {% if form.point.errors %}
@@ -59,7 +59,7 @@ Report an Invader
             </div>
         {% endif %}
         {{ form.point }}
-        <div id="map-canvas" data-map="report-form" class="scroll-space-on-mobile" style="height:500px"></div>
+        <div id="map-canvas" class="scroll-space-on-mobile" style="height:500px"></div>
         <br />
         {% bootstrap_field form.location %}
     </fieldset>
@@ -92,10 +92,159 @@ Report an Invader
 {% block js %}
     {{ block.super }}
 
-    {% include '_map_assets.html' %}
+    <script nonce="{{csp_nonce}}" src="https://maps.googleapis.com/maps/api/js?key={{ GOOGLE_API_KEY }}&callback=initMap"
+            async></script>
 
     <script nonce="{{csp_nonce}}" src="{% static 'js/img.js' %}" async></script>
     <script nonce="{{csp_nonce}}">var category_id_to_species_id = {{ category_id_to_species_id|safe }};</script>
     <script nonce="{{csp_nonce}}" src="{% static 'js/species_selector.js' %}" async></script>
     <script nonce="{{csp_nonce}}" src="{% static 'js/char_counter.js' %}" async></script>
+
+    <script nonce="{{csp_nonce}}">
+        function initMap() {
+            var options = getDefaultMapOptions();
+            var map = new google.maps.Map(document.getElementById('map-canvas'), options);
+
+            // if the point field is filled out, we want to put the pin at that
+            // position, otherwise, just drop it in the center of the map
+            var point = $.trim($('#id_point').val());
+
+            // we need to match something like: POINT(-122.83053026562499 44.79282273106314)
+            // thanks: http://www.regular-expressions.info/floatingpoint.html
+            var parts = point.match(/([-+]?([0-9]*\.[0-9]+|[0-9]+)).+?([-+]?([0-9]*\.[0-9]+|[0-9]+))/)
+
+            // Instead we will place the marker at the users current location
+            // if it is possible. If not place it at the center!
+            if (!parts) {
+                var position = {lat: map.getCenter().lat(), lng: map.getCenter().lng()}
+            } else {
+                var position = {lat: parseFloat(parts[3]), lng: parseFloat(parts[1])}
+            }
+
+            // Place a draggable marker on the map
+            var marker = new google.maps.Marker({
+                position: position,
+                map: map,
+                draggable: true,
+                title: "Drag me!"
+            });
+
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(function (position) {
+                    // console.log({lat: position.coords.latitude, lng: position.coords.longitude})
+                    var latlng = {lat: position.coords.latitude, lng: position.coords.longitude}
+                    marker.setPosition(latlng)
+                    map.setZoom(10);
+                    map.setCenter(latlng)
+                });
+            } else {
+                // We weren't able to get the current position for some reason.
+                // Set the pin to the center of the map in Oregon.
+                return {lat: map.getCenter().lat(), lng: map.getCenter().lng()}
+            }
+
+            // when the marker is moved, update the point field in the hidden field
+            // with the coordinates of the marker
+            google.maps.event.addListener(marker, 'position_changed', function () {
+                $("#id_point").val("POINT(" + this.position.lng() + " " + this.position.lat() + ")")
+            })
+
+
+            // when the map is moved or zoomed, saved those values in cookies, so when
+            // the page is reloaded (if the input was invalid) the map is exactly where
+            // the user had it before the page reloaded
+            var set_cookies = function () {
+                Cookies.set('center', map.getCenter().toUrlValue(), {path: window.location.pathname})
+                Cookies.set('zoom', map.getZoom(), {path: window.location.pathname})
+            }
+            google.maps.event.addListener(map, 'zoom_changed', set_cookies);
+            google.maps.event.addListener(map, 'center_changed', set_cookies);
+            google.maps.event.addListener(map, 'click', function (event) {
+                marker.setPosition(event.latLng);
+            });
+
+            // ADDRESS GEOCODING/PIN DROP //
+            var OVER_QUERY_LIMIT = false;
+            var BUSY_GEOCODING = false;
+
+            function showNoResults () {
+              var no_results = $("<span/>", {
+                  class: "address help-block",
+                  title: "No results found",
+                  text: "No results found",
+                });
+                $(".form-group.address").addClass("has-warning");
+                $('#address').after(no_results);
+            }
+
+            function parseGeoResults(results, status) {
+                if (status == 'OK') {
+                    in_oregon = results[0].address_components.map(
+                        function (i) { return i.long_name;
+                    }).indexOf("Oregon");
+                    if (in_oregon > -1) {
+                        // drop pin and zoom in
+                        marker.setPosition(results[0].geometry.location);
+                        map.setCenter(results[0].geometry.location);
+                        map.setZoom(15);
+                        // and set value to the result we found
+                        $('#address').val(results[0].formatted_address);
+                    }
+                    else {
+                        showNoResults();
+                    }
+                }
+                else if (status == "ZERO_RESULTS") {
+                    showNoResults();
+                }
+                else if (status == 'OVER_QUERY_LIMIT') {
+                    OVER_QUERY_LIMIT = true;
+                    console.error(
+                      "You are over your Google Maps geocoding daily limit."
+                    );
+                }
+                else {
+                    console.log("There was an error in your request.");
+                    showNoResults();
+                }
+                $(".loader").hide();
+                BUSY_GEOCODING = false;
+            }
+
+            var geocodeAddress = function(address) {
+                $(".loader").show();
+                BUSY_GEOCODING = true;
+                var geocoder = new google.maps.Geocoder();
+                geocoder.geocode(
+                    {'address': address},
+                    function (results, status) {
+                        parseGeoResults(results, status)
+                    }
+                );
+            };
+
+            // Listen to address input
+            $("#address").on("keydown", function (e) {
+                $(".address.help-block").remove();
+                $(".form-group.address").removeClass("has-warning");
+
+                if (e.key == 'Enter') {
+                    e.preventDefault();
+                    var address = e.target.value;
+                    if (address.length < 10 || OVER_QUERY_LIMIT) {
+                        return;
+                    }
+                    geocodeAddress(address);
+                }
+            });
+
+            // disallow form submit while BUSY_GEOCODING
+            $("#reports-form").submit(function (e) {
+                if (BUSY_GEOCODING) {
+                  return false
+                };
+              return true;
+            });
+        }
+    </script>
 {% endblock %}

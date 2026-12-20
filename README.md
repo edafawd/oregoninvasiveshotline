@@ -10,7 +10,8 @@ about the species that was reported.
 - PostGIS 3.5.x
 - Python 3.12
 - Django 5.2 LTS
-- Leaflet with OpenStreetMap
+- Google Maps (home page, report search, and classic reporting tool)
+- Leaflet with OpenStreetMap (report wizard)
 - ONNX Runtime Web (PyInsect Detect)
 - Bootstrap 5
 
@@ -28,10 +29,14 @@ Ensure that you have Docker and Docker Compose installed in your host's environm
 
 ### Setting up Secrets
 
-You must configure a few secrets for this project. To create them, make files with the exact names below in the `docker/secrets` folder.
+You must configure a few API keys for this project. To create them, make files with the exact names below in the `docker/secrets` folder.
 
 - `db_password.txt`
   - Recommended: `invasives`
+- `google_api_key.txt`
+  - Create an API key on <https://mapsplatform.google.com/>. It should look something like `AIzaSyDQwAloK4wKTeKqKJ4oK4wKTeKqKJ4oK4w`.
+- `google_map_id.txt`
+  - Create a google maps map ID key on <https://mapsplatform.google.com/>. It should look something like `a1b2c3d4e5f6g7h8`. See <https://developers.google.com/maps/documentation/javascript/cloud-configuration#creating-map-id> for detailed steps.
 - `secret_key.txt`
   - Create a secret key. For development, you can use whatever random string. In production, use a secure random string.
 
@@ -61,11 +66,7 @@ View the website at <http://localhost:8000>.
 - The browser downloads the models from `PYINSECT_MODEL_URL`, which defaults to Pyinsect's website. To host the models yourself, copy the files named in `frontend/src/components/pyinsect/modelConfig.ts` to a folder and set this environment variable to its URL. If it is on another origin, it must allow cross-origin requests.
 - To change models, update `modelConfig.ts` and `modelClasses.json` together. The classes must be in the model's output order.
 
-### Maps
-
-All maps use Leaflet with OpenStreetMap, so no API key is needed. The shared code is in `frontend/src/components/map/`, and the maps in Django templates are in `frontend/src/templateMaps/`.
-
-OpenStreetMap's public [tile](https://operations.osmfoundation.org/policies/tiles/) and [Nominatim](https://operations.osmfoundation.org/policies/nominatim/) search services have usage limits.
+The wizard's map uses OpenStreetMap's public tile and [Nominatim](https://operations.osmfoundation.org/policies/nominatim/) search services, which have usage limits.
 
 ### Testing
 
